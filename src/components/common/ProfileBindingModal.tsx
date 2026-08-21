@@ -1,0 +1,35 @@
+import React from 'react'
+import { Users, X } from 'lucide-react'
+import { useAuthStore } from '../../core/store/authStore'
+import { useUserStore } from '../../core/store/userStore'
+
+export function ProfileBindingModal() {
+  const { user, bindProfile } = useAuthStore()
+  const { users } = useUserStore()
+
+  if (!user || user.profileId) return null
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="w-full max-w-md mx-4 rounded-2xl border border-surface-600 bg-surface-800 shadow-2xl p-6">
+        <div className="flex items-start gap-3 mb-2">
+          <div className="p-2 rounded-xl bg-primary-600/20 text-primary-300"><Users size={20} /></div>
+          <div>
+            <h2 className="text-lg font-semibold text-white">ผูกบัญชีกับผู้ใช้งานในครอบครัว</h2>
+            <p className="text-sm text-surface-400 mt-1">เลือกครั้งเดียว เพื่อให้ MyDesk แยกยอดและสิทธิ์ของแต่ละคนได้ถูกต้อง</p>
+          </div>
+        </div>
+        <div className="mt-5 space-y-2">
+          {users.map(profile => (
+            <button key={profile.id} onClick={() => bindProfile(profile.id)} className="w-full flex items-center gap-3 p-3 rounded-xl bg-surface-700/70 hover:bg-surface-600 border border-surface-600 hover:border-primary-500/50 text-left transition-colors">
+              <span className="text-2xl">{profile.avatar}</span>
+              <span className="flex-1 text-white font-medium">{profile.name}</span>
+              <span className="text-xs text-surface-500">เลือกโปรไฟล์นี้</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-surface-500 mt-4">บัญชี: {user.name}{user.email ? ` (${user.email})` : ''}</p>
+      </div>
+    </div>
+  )
+}

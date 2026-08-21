@@ -1,0 +1,98 @@
+{
+  "app": {
+    "name": "MyDesk",
+    "description": "Personal Dashboard"
+  },
+  "nav": {
+    "home": "Home",
+    "calendar": "Calendar",
+    "projects": "Projects",
+    "finance": "Finance",
+    "notes": "Notes",
+    "settings": "Settings"
+  },
+  "record": {
+    "create": "Create Record",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteMultiple": "Delete Multiple",
+    "title": "Title",
+    "description": "Description",
+    "category": "Category",
+    "owner": "Owner",
+    "color": "Color",
+    "icon": "Icon",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "allDay": "All Day"
+  },
+  "category": {
+    "event": "Event",
+    "task": "Task",
+    "finance": "Finance",
+    "note": "Note",
+    "reminder": "Reminder",
+    "goal": "Goal"
+  },
+  "finance": {
+    "income": "Income",
+    "expense": "Expense",
+    "transfer": "Transfer",
+    "savings": "Savings",
+    "balance": "Balance",
+    "total": "Total",
+    "budget": "Budget",
+    "actual": "Actual",
+    "progress": "Progress",
+    "dailyWallet": "Daily Wallet",
+    "savingsPool": "Savings Pool",
+    "loan": "Loan",
+    "credit": "Credit Card"
+  },
+  "calendar": {
+    "today": "Today",
+    "month": "Month",
+    "week": "Week",
+    "day": "Day",
+    "conflict": "Event Conflict",
+    "events": "Events",
+    "noEvents": "No Events"
+  },
+  "account": {
+    "create": "Create Account",
+    "edit": "Edit Account",
+    "delete": "Delete Account",
+    "name": "Account Name",
+    "type": "Type",
+    "targetAmount": "Target Amount",
+    "targetDate": "Target Date",
+    "progress": "Progress"
+  },
+  "settings": {
+    "sidebarPosition": "Sidebar Position",
+    "sidebarMode": "Sidebar Mode",
+    "bottomDock": "Bottom Dock",
+    "language": "Language",
+    "theme": "Theme",
+    "left": "Left",
+    "right": "Right",
+    "auto": "Auto",
+    "iconsOnly": "Icons Only",
+    "iconsAndLabels": "Icons and Labels",
+    "hidden": "Hidden"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "search": "Search",
+    "filter": "Filter",
+    "sort": "Sort",
+    "export": "Export",
+    "import": "Import",
+    "loading": "Loading...",
+    "noData": "No Data",
+    "error": "Error occurred",
+    "success": "Success"
+  }
+}

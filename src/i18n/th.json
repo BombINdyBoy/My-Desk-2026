@@ -1,0 +1,98 @@
+{
+  "app": {
+    "name": "MyDesk",
+    "description": "แดชบอร์ดส่วนตัว"
+  },
+  "nav": {
+    "home": "หน้าหลัก",
+    "calendar": "ปฏิทิน",
+    "projects": "โปรเจกต์",
+    "finance": "การเงิน",
+    "notes": "บันทึก",
+    "settings": "ตั้งค่า"
+  },
+  "record": {
+    "create": "สร้างรายการ",
+    "edit": "แก้ไข",
+    "delete": "ลบ",
+    "deleteMultiple": "ลบหลายรายการ",
+    "title": "ชื่อ",
+    "description": "รายละเอียด",
+    "category": "หมวดหมู่",
+    "owner": "เจ้าของ",
+    "color": "สี",
+    "icon": "ไอคอน",
+    "startDate": "วันที่เริ่ม",
+    "endDate": "วันที่สิ้นสุด",
+    "allDay": "ตลอดวัน"
+  },
+  "category": {
+    "event": "เหตุการณ์",
+    "task": "งาน",
+    "finance": "การเงิน",
+    "note": "บันทึก",
+    "reminder": "แจ้งเตือน",
+    "goal": "เป้าหมาย"
+  },
+  "finance": {
+    "income": "รายรับ",
+    "expense": "รายจ่าย",
+    "transfer": "โอน",
+    "savings": "ออม",
+    "balance": "ยอดคงเหลือ",
+    "total": "ยอดรวม",
+    "budget": "งบประมาณ",
+    "actual": "ใช้จริง",
+    "progress": "ความคืบหน้า",
+    "dailyWallet": "กระเป๋ารายวัน",
+    "savingsPool": "กองทุนออม",
+    "loan": "เงินกู้",
+    "credit": "บัตรเครดิต"
+  },
+  "calendar": {
+    "today": "วันนี้",
+    "month": "เดือน",
+    "week": "สัปดาห์",
+    "day": "วัน",
+    "conflict": "เหตุการณ์ซ้อนทับ",
+    "events": "เหตุการณ์",
+    "noEvents": "ไม่มีเหตุการณ์"
+  },
+  "account": {
+    "create": "สร้างบัญชี",
+    "edit": "แก้ไขบัญชี",
+    "delete": "ลบบัญชี",
+    "name": "ชื่อบัญชี",
+    "type": "ประเภท",
+    "targetAmount": "เป้าหมาย",
+    "targetDate": "วันที่เป้าหมาย",
+    "progress": "ความคืบหน้า"
+  },
+  "settings": {
+    "sidebarPosition": "ตำแหน่งแถบข้าง",
+    "sidebarMode": "โหมดแถบข้าง",
+    "bottomDock": "ท็อคด้านล่าง",
+    "language": "ภาษา",
+    "theme": "ธีม",
+    "left": "ซ้าย",
+    "right": "ขวา",
+    "auto": "อัตโนมัติ",
+    "iconsOnly": "เฉพาะไอคอน",
+    "iconsAndLabels": "ไอคอนและชื่อ",
+    "hidden": "ซ่อน"
+  },
+  "common": {
+    "save": "บันทึก",
+    "cancel": "ยกเลิก",
+    "confirm": "ยืนยัน",
+    "search": "ค้นหา",
+    "filter": "กรอง",
+    "sort": "เรียง",
+    "export": "ส่งออก",
+    "import": "นำเข้า",
+    "loading": "กำลังโหลด...",
+    "noData": "ไม่มีข้อมูล",
+    "error": "เกิดข้อผิดพลาด",
+    "success": "สำเร็จ"
+  }
+}

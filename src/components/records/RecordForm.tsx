@@ -1,0 +1,565 @@
+import React, { useState, useEffect } from 'react'
+import { Calendar, Wallet, FileText, Bell, Target, X, Check } from 'lucide-react'
+import { Modal } from '../common/Modal'
+import { Input } from '../common/Input'
+import { Button } from '../common/Button'
+import { useUIStore } from '../../core/store/uiStore'
+import { useRecordStore } from '../../core/store/recordStore'
+import { useUserStore } from '../../core/store/userStore'
+import { useCustomCategoryStore } from '../../core/store/customCategoryStore'
+import { useAuthStore } from '../../core/store/authStore'
+import { Record, RecordCategory, ChallengeType } from '../../core/types/record'
+import { toLocalDateTimeInput, dateKey } from '../../core/utils/date'
+
+const categoryOptions: Array<{ value: RecordCategory; icon: React.ReactNode; label: string }> = [
+  { value: 'event', icon: <Calendar size={18} />, label: 'เหตุการณ์' },
+  { value: 'task', icon: <Target size={18} />, label: 'งาน' },
+  { value: 'finance', icon: <Wallet size={18} />, label: 'การเงิน' },
+  { value: 'note', icon: <FileText size={18} />, label: 'บันทึก' },
+  { value: 'reminder', icon: <Bell size={18} />, label: 'แจ้งเตือน' },
+  { value: 'goal', icon: <Target size={18} />, label: 'เป้าหมาย' },
+]
+
+const colorOptions = [
+  '#6c5ce7', '#00b894', '#fd79a8', '#fdcb6e', 
+  '#74b9ff', '#a29bfe', '#55efc4', '#ff7675'
+]
+
+interface FormData {
+  title: string
+  description: string
+  category: RecordCategory
+  color: string
+  icon: string
+  // Calendar fields
+  startDate: string
+  endDate: string
+  allDay: boolean
+  // Finance fields
+  amount: string
+  financeType: 'income' | 'expense' | 'transfer' | 'savings'
+  // Plan fields
+  progress: string
+  deadline: string
+  // Reminder fields
+  reminderTime: string
+  repeat: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
+  // Note fields
+  content: string
+  participantIds: string[]
+  scheduleDates: string[]
+  activeDates: string[]
+  customCategoryId: string
+  challengeType: ChallengeType
+  challengeUnit: string
+  targetValue: string
+}
+
+const defaultFormData: FormData = {
+  title: '',
+  description: '',
+  category: 'event',
+  color: '#6c5ce7',
+  icon: '📅',
+  startDate: toLocalDateTimeInput(new Date()),
+  endDate: toLocalDateTimeInput(new Date(Date.now() + 3600000)),
+  allDay: false,
+  amount: '',
+  financeType: 'expense',
+  progress: '0',
+  deadline: '',
+  reminderTime: '',
+  repeat: 'none',
+  content: '',
+  participantIds: ['user1', 'user2'],
+  scheduleDates: [dateKey(new Date())],
+  activeDates: [dateKey(new Date())],
+  customCategoryId: '',
+  challengeType: 'currency',
+  challengeUnit: 'บาท',
+  targetValue: ''
+}
+
+function dateKeysBetween(start: Date, end: Date): string[] {
+  const dates: string[] = []
+  const current = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate())
+  const first = current <= last ? current : last
+  const finish = current <= last ? last : current
+  while (first <= finish) {
+    dates.push(dateKey(first))
+    first.setDate(first.getDate() + 1)
+  }
+  return dates
+}
+
+export function RecordForm() {
+  const { isRecordFormOpen, editingRecordId, recordFormCategory, selectedDateRange, selectedCalendarDates, closeRecordForm, setSelectedDateRange, setSelectedCalendarDates } = useUIStore()
+  const { records, addRecord, updateRecord } = useRecordStore()
+  const { users } = useUserStore()
+  const { categories, addCategory } = useCustomCategoryStore()
+  const { user } = useAuthStore()
+  
+  const [formData, setFormData] = useState<FormData>(defaultFormData)
+  const [enabledModules, setEnabledModules] = useState<RecordCategory[]>([])
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [newCategoryIcon, setNewCategoryIcon] = useState('🏕️')
+  
+  const editingRecord = editingRecordId ? records.find(r => r.id === editingRecordId) : null
+  
+  useEffect(() => {
+    if (editingRecord) {
+      setFormData({
+        title: editingRecord.title,
+        description: editingRecord.description || '',
+        category: editingRecord.category,
+        color: editingRecord.color || '#6c5ce7',
+        icon: editingRecord.icon || '📅',
+        startDate: editingRecord.startDate ? toLocalDateTimeInput(new Date(editingRecord.startDate)) : toLocalDateTimeInput(new Date()),
+        endDate: editingRecord.endDate ? toLocalDateTimeInput(new Date(editingRecord.endDate)) : toLocalDateTimeInput(new Date(Date.now() + 3600000)),
+        allDay: editingRecord.allDay || false,
+        amount: editingRecord.amount?.toString() || '',
+        financeType: editingRecord.financeType || 'expense',
+        progress: editingRecord.progress?.toString() || '0',
+        deadline: editingRecord.deadline?.slice(0, 16) || '',
+        reminderTime: editingRecord.reminderTime?.slice(0, 16) || '',
+        repeat: editingRecord.repeat || 'none',
+        content: editingRecord.content || '',
+        participantIds: editingRecord.participantIds || (editingRecord.owner ? [editingRecord.owner] : ['user1', 'user2']),
+        scheduleDates: editingRecord.startDate && editingRecord.endDate
+          ? dateKeysBetween(new Date(editingRecord.startDate), new Date(editingRecord.endDate))
+          : editingRecord.activeDates || [],
+        activeDates: editingRecord.activeDates || [],
+        customCategoryId: editingRecord.customCategoryId || '',
+        challengeType: editingRecord.challengeType || 'currency',
+        challengeUnit: editingRecord.challengeUnit || 'บาท',
+        targetValue: editingRecord.targetValue?.toString() || ''
+      })
+      setEnabledModules(editingRecord.modules?.length ? editingRecord.modules : [editingRecord.category])
+    } else {
+      const startDate = selectedDateRange
+        ? toLocalDateTimeInput(selectedDateRange.start)
+        : defaultFormData.startDate
+      const endDate = selectedDateRange
+        ? toLocalDateTimeInput(selectedDateRange.end)
+        : defaultFormData.endDate
+      const selectedKeys = selectedCalendarDates.map(dateKey)
+      const rangeDates = selectedDateRange
+        ? dateKeysBetween(selectedDateRange.start, selectedDateRange.end)
+        : [dateKey(new Date())]
+      const activeDates = selectedKeys.length ? selectedKeys : rangeDates
+      setFormData({ ...defaultFormData, startDate, endDate, allDay: Boolean(selectedDateRange), scheduleDates: rangeDates, activeDates })
+      setEnabledModules([recordFormCategory as RecordCategory])
+    }
+  }, [editingRecord, recordFormCategory, isRecordFormOpen, selectedDateRange, selectedCalendarDates])
+  
+  const handleModuleToggle = (category: RecordCategory) => {
+    setEnabledModules(prev => {
+      const next = prev.includes(category) ? prev.filter(c => c !== category) : [...prev, category]
+      setFormData(current => ({ ...current, category: next[0] || category }))
+      return next.length ? next : [category]
+    })
+  }
+
+  const handleCreateCategory = async () => {
+    const name = newCategoryName.trim()
+    if (!name) return
+    const category = await addCategory({ name, icon: newCategoryIcon || '🏷️', color: '#00b894', createdBy: user?.profileId || 'user1' })
+    setFormData(current => ({ ...current, customCategoryId: category.id }))
+    setNewCategoryName('')
+  }
+  
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    const recordData: Partial<Record> = {
+      title: formData.title,
+      description: formData.description,
+      category: formData.category,
+      modules: enabledModules,
+      color: formData.color,
+      icon: formData.icon,
+      customCategoryId: formData.customCategoryId || undefined,
+      participantIds: formData.participantIds,
+      createdBy: editingRecord?.createdBy || user?.profileId || 'user1'
+    }
+    
+    // Add enabled modules
+    if (enabledModules.includes('event')) {
+      recordData.startDate = new Date(formData.startDate).toISOString()
+      recordData.endDate = new Date(formData.endDate).toISOString()
+      recordData.allDay = formData.allDay
+      recordData.activeDates = formData.activeDates
+      if (formData.repeat !== 'none') {
+        recordData.repeat = formData.repeat
+      }
+    }
+    
+    if (enabledModules.includes('finance') && formData.amount) {
+      recordData.amount = parseFloat(formData.amount)
+      recordData.financeType = formData.financeType
+    }
+    
+    if (enabledModules.includes('goal')) {
+      recordData.progress = parseInt(formData.progress)
+      recordData.challengeType = formData.challengeType
+      recordData.challengeAggregation = formData.challengeType === 'boolean' ? 'count' : 'sum'
+      recordData.targetValue = formData.targetValue ? parseFloat(formData.targetValue) : undefined
+      recordData.challengeUnit = formData.challengeUnit
+      if (formData.deadline) {
+        recordData.deadline = new Date(formData.deadline).toISOString()
+      }
+    }
+    
+    if (enabledModules.includes('reminder') && formData.reminderTime) {
+      recordData.reminderTime = new Date(formData.reminderTime).toISOString()
+      recordData.repeat = formData.repeat
+      recordData.notification = true
+    }
+    
+    if (enabledModules.includes('note')) {
+      recordData.content = formData.content
+    }
+    
+    if (editingRecordId) {
+      await updateRecord(editingRecordId, recordData)
+    } else {
+      await addRecord(recordData as any)
+    }
+    
+    setSelectedDateRange(null)
+    setSelectedCalendarDates([])
+    closeRecordForm()
+  }
+  
+  const hasModule = (category: RecordCategory) => enabledModules.includes(category)
+  
+  return (
+    <Modal
+      isOpen={isRecordFormOpen}
+      onClose={closeRecordForm}
+      title={editingRecordId ? 'แก้ไขรายการ' : 'สร้างรายการใหม่'}
+      size="lg"
+    >
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Module Selection */}
+        <div>
+          <label className="block text-sm font-medium text-surface-300 mb-3">
+            เลือกฟังก์ชันที่ต้องการ
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {categoryOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => handleModuleToggle(option.value)}
+                className={`
+                  flex items-center gap-2 px-3 py-2 rounded-lg border transition-all
+                  ${hasModule(option.value)
+                    ? 'bg-primary-600/20 border-primary-500 text-primary-400'
+                    : 'bg-surface-700 border-surface-600 text-surface-400 hover:border-surface-500'
+                  }
+                `}
+              >
+                {option.icon}
+                <span>{option.label}</span>
+                {hasModule(option.value) && <Check size={14} />}
+              </button>
+            ))}
+          </div>
+        </div>
+        
+        {/* Basic Info */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="col-span-2">
+            <Input
+              label="ชื่อรายการ"
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              placeholder="กรอกชื่อรายการ..."
+              required
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-surface-300 mb-1">
+              ไอคอน
+            </label>
+            <input
+              type="text"
+              value={formData.icon}
+              onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
+              className="input w-16 text-center text-xl"
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-surface-300 mb-1">
+              สี
+            </label>
+            <div className="flex gap-2">
+              {colorOptions.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => setFormData({ ...formData, color })}
+                  className={`w-8 h-8 rounded-full transition-all ${
+                    formData.color === color ? 'ring-2 ring-white ring-offset-2 ring-offset-surface-800' : ''
+                  }`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Custom category */}
+        <div className="p-4 bg-surface-700/50 rounded-xl space-y-3">
+          <label className="block text-sm font-medium text-surface-300">ประเภทกำกับรายการ</label>
+          <div className="flex gap-2">
+            <select
+              value={formData.customCategoryId}
+              onChange={(e) => setFormData({ ...formData, customCategoryId: e.target.value })}
+              className="input flex-1"
+            >
+              <option value="">ไม่ระบุประเภทกำกับ</option>
+              {categories.map(category => <option key={category.id} value={category.id}>{category.icon} {category.name}</option>)}
+            </select>
+            <input value={newCategoryIcon} onChange={e => setNewCategoryIcon(e.target.value)} className="input w-14 text-center" aria-label="ไอคอนประเภทใหม่" />
+            <input value={newCategoryName} onChange={e => setNewCategoryName(e.target.value)} placeholder="ประเภทใหม่" className="input w-32" />
+            <Button type="button" variant="secondary" onClick={handleCreateCategory} disabled={!newCategoryName.trim()}>เพิ่ม</Button>
+          </div>
+        </div>
+        
+        {/* Calendar Module */}
+        {hasModule('event') && (
+          <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
+            <h3 className="font-medium text-white flex items-center gap-2">
+              <Calendar size={18} /> ข้อมูลปฏิทิน
+            </h3>
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="วันที่เริ่ม"
+                type="datetime-local"
+                value={formData.startDate}
+                onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+              />
+              <Input
+                label="วันที่สิ้นสุด"
+                type="datetime-local"
+                value={formData.endDate}
+                onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-surface-300">
+              <input
+                type="checkbox"
+                checked={formData.allDay}
+                onChange={(e) => setFormData({ ...formData, allDay: e.target.checked })}
+                className="w-4 h-4 rounded bg-surface-600 border-surface-500"
+              />
+              <span>ตลอดวัน</span>
+            </label>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-surface-300 mb-1">
+                  🔁 ทำซ้ำ
+                </label>
+                <select
+                  value={formData.repeat}
+                  onChange={(e) => setFormData({ ...formData, repeat: e.target.value as any })}
+                  className="input w-full"
+                >
+                  <option value="none">ไม่ทำซ้ำ</option>
+                  <option value="daily">ทุกวัน</option>
+                  <option value="weekly">ทุกสัปดาห์ (วันเดียวกัน)</option>
+                  <option value="monthly">ทุกเดือน (วันที่เดียวกัน)</option>
+                  <option value="yearly">ทุกปี (วันเดียวกัน)</option>
+                </select>
+              </div>
+              {formData.repeat !== 'none' && (
+                <div className="flex items-end">
+                  <div className="px-3 py-2 bg-primary-600/15 border border-primary-500/30 rounded-lg text-xs text-primary-300">
+                    {formData.repeat === 'daily' && '📅 จะแสดงทุกวันในช่วงวันที่กำหนด'}
+                    {formData.repeat === 'weekly' && `📅 จะแสดงทุก${['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'][new Date(formData.startDate).getDay()]}`} 
+                    {formData.repeat === 'monthly' && `📅 จะแสดงทุกวันที่ ${new Date(formData.startDate).getDate()} ของทุกเดือน`}
+                    {formData.repeat === 'yearly' && `📅 จะแสดงวันที่ ${new Date(formData.startDate).getDate()} ${new Date(formData.startDate).toLocaleDateString('th-TH', { month: 'long' })} ของทุกปี`}
+                  </div>
+                </div>
+              )}
+            </div>
+            {formData.scheduleDates.length > 0 && (
+              <div>
+                <div className="text-xs text-surface-400 mb-2">วันที่ใช้งาน (ปิด/เปิดได้ภายหลัง)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[...formData.scheduleDates].sort().map(date => {
+                    const enabled = formData.activeDates.includes(date)
+                    return <button key={date} type="button" onClick={() => setFormData(current => ({ ...current, activeDates: enabled ? current.activeDates.filter(item => item !== date) : [...current.activeDates, date] }))} className={`px-2 py-1 rounded text-xs ${enabled ? 'bg-success/20 text-success' : 'bg-surface-600 text-surface-500'}`}>{date}</button>
+                  })}
+                </div>
+                <p className="text-[11px] text-surface-500 mt-1">วันที่ที่ปิดจะยังอยู่ในกรอบ Start/End แต่จะไม่เปิดให้บันทึกภารกิจ</p>
+              </div>
+            )}
+          </div>
+        )}
+        
+        {/* Finance Module */}
+        {hasModule('finance') && (
+          <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
+            <h3 className="font-medium text-white flex items-center gap-2">
+              <Wallet size={18} /> ข้อมูลการเงิน
+            </h3>
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="จำนวนเงิน (฿)"
+                type="number"
+                value={formData.amount}
+                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                placeholder="0.00"
+              />
+              <div>
+                <label className="block text-sm font-medium text-surface-300 mb-1">
+                  ประเภท
+                </label>
+                <select
+                  value={formData.financeType}
+                  onChange={(e) => setFormData({ ...formData, financeType: e.target.value as any })}
+                  className="input w-full"
+                >
+                  <option value="income">รายรับ 💰</option>
+                  <option value="expense">รายจ่าย 💸</option>
+                  <option value="transfer">โอน</option>
+                  <option value="savings">ออม</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {/* Goal Module */}
+        {hasModule('goal') && (
+          <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
+            <h3 className="font-medium text-white flex items-center gap-2">
+              <Target size={18} /> แผนงานและเป้าหมาย
+            </h3>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-surface-300 mb-1">ชนิดภารกิจ</label>
+                <select value={formData.challengeType} onChange={e => setFormData({ ...formData, challengeType: e.target.value as ChallengeType })} className="input w-full">
+                  <option value="currency">ออมเงิน</option>
+                  <option value="number">จำนวน/ครั้ง</option>
+                  <option value="boolean">ทำหรือไม่ทำ (Yes/No)</option>
+                </select>
+              </div>
+              <Input label="เป้าหมาย" type="number" min="0" value={formData.targetValue} onChange={e => setFormData({ ...formData, targetValue: e.target.value })} placeholder="12000" />
+              <Input label="หน่วย" value={formData.challengeUnit} onChange={e => setFormData({ ...formData, challengeUnit: e.target.value })} placeholder="บาท / วัน / ครั้ง" />
+              <Input
+                label="ความคืบหน้า (%)"
+                type="number"
+                min="0"
+                max="100"
+                value={formData.progress}
+                onChange={(e) => setFormData({ ...formData, progress: e.target.value })}
+              />
+              <Input
+                label="เดดไลน์"
+                type="datetime-local"
+                value={formData.deadline}
+                onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
+              />
+            </div>
+            <div className="w-full bg-surface-600 rounded-full h-2">
+              <div 
+                className="bg-primary-500 h-2 rounded-full transition-all"
+                style={{ width: `${Math.min(100, parseInt(formData.progress) || 0)}%` }}
+              />
+            </div>
+          </div>
+        )}
+        
+        {/* Reminder Module */}
+        {hasModule('reminder') && (
+          <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
+            <h3 className="font-medium text-white flex items-center gap-2">
+              <Bell size={18} /> แจ้งเตือน
+            </h3>
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="วันเวลาแจ้งเตือน"
+                type="datetime-local"
+                value={formData.reminderTime}
+                onChange={(e) => setFormData({ ...formData, reminderTime: e.target.value })}
+              />
+              <div>
+                <label className="block text-sm font-medium text-surface-300 mb-1">
+                  ทำซ้ำ
+                </label>
+                <select
+                  value={formData.repeat}
+                  onChange={(e) => setFormData({ ...formData, repeat: e.target.value as any })}
+                  className="input w-full"
+                >
+                  <option value="none">ไม่ทำซ้ำ</option>
+                  <option value="daily">ทุกวัน</option>
+                  <option value="weekly">ทุกสัปดาห์</option>
+                  <option value="monthly">ทุกเดือน</option>
+                  <option value="yearly">ทุกปี</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {/* Note Module */}
+        {hasModule('note') && (
+          <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
+            <h3 className="font-medium text-white flex items-center gap-2">
+              <FileText size={18} /> บันทึก
+            </h3>
+            <textarea
+              value={formData.content}
+              onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+              placeholder="เขียนบันทึก..."
+              className="input w-full h-32 resize-none"
+            />
+          </div>
+        )}
+        
+        {/* Participants */}
+        <div className="p-4 bg-surface-700/50 rounded-xl space-y-3">
+          <h3 className="font-medium text-white flex items-center gap-2 text-sm">
+            👥 ผู้มีสิทธิ์เห็นและทำภารกิจ
+          </h3>
+          <div className="flex gap-2">
+            {users.map(user => (
+              <button
+                key={user.id}
+                type="button"
+                onClick={() => setFormData(current => ({ ...current, participantIds: current.participantIds.includes(user.id) ? current.participantIds.filter(id => id !== user.id) : [...current.participantIds, user.id] }))}
+                className={`px-3 py-2 rounded-lg border text-xs transition-all flex items-center gap-1.5 ${
+                  formData.participantIds.includes(user.id)
+                    ? 'text-white ring-1'
+                    : 'bg-surface-700 border-surface-600 text-surface-400 hover:border-surface-500'
+                }`}
+                style={formData.participantIds.includes(user.id) ? { backgroundColor: user.color + '30', borderColor: user.color} : undefined}
+              >
+                <span>{user.avatar}</span>
+                {user.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        
+        {/* Actions */}
+        <div className="flex justify-end gap-3 pt-4 border-t border-surface-700">
+          <Button type="button" variant="ghost" onClick={closeRecordForm}>
+            ยกเลิก
+          </Button>
+          <Button type="submit">
+            {editingRecordId ? 'บันทึกการแก้ไข' : 'สร้างรายการ'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
