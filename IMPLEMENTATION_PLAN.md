@@ -20,10 +20,10 @@
 | รายละเอียด | ข้อมูล |
 |-----------|--------|
 | **ชื่อโปรเจกต์** | MyDesk |
-| **เวอร์ชัน** | 1.0.0 |
+| **เวอร์ชัน** | 1.1.0 |
 | **วัตถุประสงค์** | แอปจัดการชีวิตส่วนตัวและครอบครัว |
-| **Tech Stack** | React 18 + TypeScript + Tailwind CSS + Electron 31 + SQLite |
-| **สถานะ** | Development — Phase 12 เสร็จแล้ว (92%) |
+| **Tech Stack** | React 18 + TypeScript + Tailwind CSS + Electron 31 + SQLite + Recharts |
+| **สถานะ** | Development — Phase 18 เสร็จแล้ว (95%) |
 
 ---
 

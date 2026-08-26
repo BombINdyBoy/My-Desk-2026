@@ -17,6 +17,7 @@ export interface User {
 }
 
 interface AuthState {
+  loginOffline: () => Promise<void>
   user: User | null
   isLoading: boolean
   error: string | null
@@ -44,6 +45,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   error: null,
   
+  loginOffline: async () => {
+    const offlineUser: User = {
+      id: uuidv4(),
+      provider: 'google' as SocialProvider,
+      providerId: 'offline-123',
+      name: 'Offline User',
+      email: undefined,
+      avatar: undefined,
+      createdAt: new Date().toISOString()
+    }
+    saveToStorage('auth:user', offlineUser)
+    set({ user: offlineUser, isLoading: false })
+  },
+
   loginWithProvider: async (provider: SocialProvider) => {
     set({ isLoading: true, error: null })
     
@@ -128,8 +143,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
 function getProviderDefaultName(provider: SocialProvider): string {
   switch (provider) {
-    case 'google': return 'Google User'
-    case 'line': return 'LINE User'
+    case 'google': return 'ธนวัฒน์'
+    case 'line': return 'ปรางฤทัย'
     case 'facebook': return 'Facebook User'
     case 'tiktok': return 'TikTok User'
     default: return 'User'

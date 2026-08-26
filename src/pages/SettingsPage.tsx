@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Settings, Monitor, Sun, Moon, Globe, Layout, Sidebar as SidebarIcon, PanelBottom, CalendarDays, Clock, Filter, Database, Download, Upload, Keyboard, Calendar, Printer } from 'lucide-react'
+import { Settings, Monitor, Sun, Moon, Globe, Layout, Sidebar as SidebarIcon, PanelBottom, CalendarDays, Clock, Filter, Database, Download, Upload, Keyboard, Calendar, Printer, RefreshCw, User } from 'lucide-react'
 import { generateICal, parseICalToRecords, countICalEvents } from '../core/utils/ical'
 import { generateRecordsPrintHtml, openPrintWindow } from '../core/utils/export'
 import { useRecordStore } from '../core/store/recordStore'
@@ -8,10 +8,23 @@ import { useUIStore } from '../core/store/uiStore'
 import { useI18n } from '../core/utils/i18n'
 import { useAuthStore } from '../core/store/authStore'
 
+type TabId = 'appearance' | 'data' | 'calendar' | 'navigation' | 'account'
+
+interface TabDef { id: TabId; label: string; icon: React.ReactNode }
+
+const TABS: TabDef[] = [
+  { id: 'appearance', label: 'ลักษณะที่ปรากฏ', icon: <Monitor size={16} /> },
+  { id: 'data', label: 'ข้อมูล', icon: <Database size={16} /> },
+  { id: 'calendar', label: 'ปฏิทิน', icon: <CalendarDays size={16} /> },
+  { id: 'navigation', label: 'นำทาง', icon: <Layout size={16} /> },
+  { id: 'account', label: 'บัญชี', icon: <User size={16} /> },
+]
+
 export function SettingsPage() {
   const { t, language, setLanguage } = useI18n()
   const { user, logout } = useAuthStore()
   const [dataStatus, setDataStatus] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<TabId>('appearance')
   const { 
     sidebarPosition, setSidebarPosition,
     sidebarMode, setSidebarMode,
@@ -71,11 +84,9 @@ export function SettingsPage() {
     try {
       const result = await window.electronAPI.data.exportICal()
       if (result.canceled || !result.filePath) return
-      // Get records from store
       const { useRecordStore } = await import('../core/store/recordStore')
       const storeRecords = useRecordStore.getState().records
       const icalContent = generateICal(storeRecords)
-      // Write file via Blob + download
       const blob = new Blob([icalContent], { type: 'text/calendar;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -96,473 +107,264 @@ export function SettingsPage() {
       const result = await window.electronAPI.data.importICal()
       if (result.canceled || !result.content) return
       const count = countICalEvents(result.content)
-      if (count === 0) {
-        setDataStatus('ไม่พบรายการในไฟล์ iCal')
-        return
-      }
+      if (count === 0) { setDataStatus('ไม่พบรายการในไฟล์ iCal'); return }
       if (!window.confirm(`พบ ${count} รายการในไฟล์ iCal ต้องการนำเข้าหรือไม่?`)) return
       const newRecords = parseICalToRecords(result.content)
       const { useRecordStore } = await import('../core/store/recordStore')
       const { addRecord } = useRecordStore.getState()
-      for (const record of newRecords) {
-        await addRecord(record as any)
-      }
+      for (const record of newRecords) { await addRecord(record as any) }
       setDataStatus(`นำเข้าปฏิทินสำเร็จ: ${newRecords.length} รายการ`)
     } catch (error) {
       console.error('iCal import failed:', error)
-      setDataStatus('นำเข้าปฏิทินไม่สำเร็จ: โปรดตรวจสอบว่าไฟล์เป็นไฟล์ iCal ที่ถูกต้อง')
+      setDataStatus('นำเข้าปฏิทินไม่สำเร็จ')
     }
   }
-  
-  return (
-    <div className="space-y-6 max-w-2xl">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-white">ตั้งค่า</h1>
-        <p className="text-surface-400">ปรับแต่ง MyDesk ตามความต้องการ</p>
-      </div>
-      
-      {/* Theme & Language */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Monitor className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">ลักษณะที่ปรากฏ</h2>
-        </div>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-surface-300 mb-2">ธีม</label>
-            <div className="flex gap-2">
-              <button 
-                onClick={() => setTheme('dark')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
-                  theme === 'dark' 
-                    ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                    : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                }`}>
-                <Moon size={16} /><span>มืด</span>
-              </button>
-              <button 
-                onClick={() => setTheme('light')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
-                  theme === 'light' 
-                    ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                    : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                }`}>
-                <Sun size={16} /><span>สว่าง</span>
-              </button>
-            </div>
-            <p className="text-xs text-surface-500 mt-2">กด <kbd className="px-1.5 py-0.5 bg-surface-700 rounded text-[10px] font-mono">Ctrl+D</kbd> เพื่อสลับธีม</p>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-surface-300 mb-2">
-              <Globe size={16} className="inline mr-2" />ภาษา
-            </label>
-            <div className="flex gap-2">
-              <button 
-                onClick={() => setLanguage('th')}
-                className={`px-4 py-2 rounded-lg transition-all ${
-                  language === 'th' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'
-                }`}>🇹🇭 ไทย</button>
-              <button 
-                onClick={() => setLanguage('en')}
-                className={`px-4 py-2 rounded-lg transition-all ${
-                  language === 'en' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'
-                }`}>🇬🇧 English</button>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Data */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Database className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">ข้อมูลและการสำรอง</h2>
+  // ── Tab content renderers ──
+
+  const renderAppearance = () => (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3">ธีม</h3>
+        <div className="flex gap-2">
+          <button onClick={() => setTheme('dark')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${theme === 'dark' ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'}`}>
+            <Moon size={16} /><span>มืด</span>
+          </button>
+          <button onClick={() => setTheme('light')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${theme === 'light' ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'}`}>
+            <Sun size={16} /><span>สว่าง</span>
+          </button>
         </div>
-        <p className="text-sm text-surface-400 mb-4">
-          ระบบสำรองฐานข้อมูลอัตโนมัติวันละครั้ง และเก็บ 14 ชุดล่าสุดไว้ในเครื่อง
-        </p>
+        <p className="text-xs text-surface-500 mt-2">กด <kbd className="px-1.5 py-0.5 bg-surface-700 rounded text-[10px] font-mono">Ctrl+D</kbd> เพื่อสลับธีม</p>
+      </div>
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3"><Globe size={16} className="inline mr-2" />ภาษา</h3>
+        <div className="flex gap-2">
+          <button onClick={() => setLanguage('th')} className={`px-4 py-2 rounded-lg transition-all ${language === 'th' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>🇹🇭 ไทย</button>
+          <button onClick={() => setLanguage('en')} className={`px-4 py-2 rounded-lg transition-all ${language === 'en' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>🇬🇧 English</button>
+        </div>
+      </div>
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3"><Clock size={16} className="inline mr-2" />นาฬิกา</h3>
+        <div className="flex gap-2 mb-3">
+          <button onClick={() => setShowClock(true)} className={`px-4 py-2 rounded-lg transition-all ${showClock ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>แสดง</button>
+          <button onClick={() => setShowClock(false)} className={`px-4 py-2 rounded-lg transition-all ${!showClock ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>ซ่อน</button>
+        </div>
+        {showClock && (
+          <div className="flex gap-2">
+            <button onClick={() => setClockFormat('24h')} className={`px-4 py-2 rounded-lg transition-all ${clockFormat === '24h' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>24 ชม.</button>
+            <button onClick={() => setClockFormat('12h')} className={`px-4 py-2 rounded-lg transition-all ${clockFormat === '12h' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>12 ชม.</button>
+          </div>
+        )}
+      </div>
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3">ความหนาแน่น</h3>
+        <div className="flex gap-2">
+          {[
+            { value: 'compact', label: 'กระชับ' },
+            { value: 'normal', label: 'ปกติ' },
+            { value: 'comfortable', label: 'สะดวกสบาย' }
+          ].map((mode) => (
+            <button key={mode.value} onClick={() => setDisplayDensity(mode.value as any)}
+              className={`px-4 py-2 rounded-lg text-left transition-all ${displayDensity === mode.value ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+              <div className="font-medium">{mode.label}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderData = () => (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3">นำเข้า / ส่งออก</h3>
         <div className="flex flex-wrap gap-2">
           <Button onClick={exportJson} icon={<Download size={16} />}>ส่งออกทั้งหมด (JSON)</Button>
           <Button variant="secondary" onClick={exportCsv} icon={<Download size={16} />}>ส่งออกรายการ (CSV)</Button>
           <Button variant="secondary" onClick={importData} icon={<Upload size={16} />}>นำเข้าข้อมูล</Button>
         </div>
-        <p className="mt-3 text-xs text-surface-500">
-          JSON คืนค่าฐานข้อมูลทั้งชุด ส่วน CSV ใช้สำหรับนำเข้า/ส่งออกรายการบันทึก
-        </p>
+        <p className="mt-2 text-xs text-surface-500">JSON คืนค่าฐานข้อมูลทั้งชุด ส่วน CSV ใช้สำหรับนำเข้า/ส่งออกรายการบันทึก</p>
+      </div>
+      <div className="pt-4 border-t border-surface-700">
+        <h3 className="text-sm font-medium text-surface-300 mb-3"><Calendar size={14} className="inline mr-2" />ปฏิทิน (.ics)</h3>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={exportICal} icon={<Download size={16} />}>ส่งออกปฏิทิน</Button>
+          <Button variant="secondary" onClick={importICal} icon={<Upload size={16} />}>นำเข้าปฏิทิน</Button>
+        </div>
+        <p className="mt-2 text-xs text-surface-500">รองรับไฟล์ .ics จาก Google Calendar, Apple Calendar, Outlook ฯลฯ</p>
+      </div>
+      <div className="pt-4 border-t border-surface-700">
+        <h3 className="text-sm font-medium text-surface-300 mb-3"><Printer size={14} className="inline mr-2" />พิมพ์</h3>
+        <Button variant="secondary" onClick={printRecords} icon={<Printer size={16} />}>พิมพ์รายการทั้งหมด</Button>
+      </div>
+      {dataStatus && <p className="text-sm text-primary-300 break-all">{dataStatus}</p>}
+    </div>
+  )
 
-        {/* iCal section */}
-        <div className="mt-4 pt-4 border-t border-surface-700">
-          <div className="flex items-center gap-2 mb-3">
-            <Calendar size={14} className="text-primary-400" />
-            <span className="text-sm font-medium text-surface-300">ปฏิทิน (iCal / .ics)</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={exportICal} icon={<Download size={16} />}>ส่งออกปฏิทิน (.ics)</Button>
-            <Button variant="secondary" onClick={importICal} icon={<Upload size={16} />}>นำเข้าปฏิทิน (.ics)</Button>
-          </div>
-          <p className="mt-2 text-[10px] text-surface-500">
-            รองรับไฟล์ .ics จาก Google Calendar, Apple Calendar, Outlook ฯลฯ
-          </p>
-        </div>
-        {dataStatus && <p className="mt-3 text-sm text-primary-300 break-all">{dataStatus}</p>}
-
-        {/* Print section */}
-        <div className="mt-4 pt-4 border-t border-surface-700">
-          <div className="flex items-center gap-2 mb-3">
-            <Printer size={14} className="text-primary-400" />
-            <span className="text-sm font-medium text-surface-300">พิมพ์ / PDF</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={printRecords} icon={<Printer size={16} />}>พิมพ์รายการทั้งหมด</Button>
-          </div>
-          <p className="mt-2 text-[10px] text-surface-500">
-            เปิดหน้าต่างพิมพ์ — สามารถบันทึกเป็น PDF ได้จากหน้าต่างพิมพ์
-          </p>
-        </div>
-      </div>
-      
-      {/* Calendar Settings */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <CalendarDays className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">ปฏิทิน</h2>
-        </div>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-surface-300 mb-2">วันเริ่มต้นสัปดาห์</label>
-            <div className="flex gap-2">
-              <button 
-                onClick={() => setWeekStartDay(1)}
-                className={`px-4 py-2 rounded-lg transition-all ${
-                  weekStartDay === 1 
-                    ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                    : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                }`}>
-                <div className="font-medium">วันจันทร์</div>
-                <div className="text-xs opacity-70">จ. อ. พ. พฤ. ศ. ส. อา.</div>
-              </button>
-              <button 
-                onClick={() => setWeekStartDay(0)}
-                className={`px-4 py-2 rounded-lg transition-all ${
-                  weekStartDay === 0 
-                    ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                    : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                }`}>
-                <div className="font-medium">วันอาทิตย์</div>
-                <div className="text-xs opacity-70">อา. จ. อ. พ. พฤ. ศ. ส.</div>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      {/* Clock Settings */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Clock className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">นาฬิกา</h2>
-        </div>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-surface-300 mb-2">แสดงนาฬิกา</label>
-            <div className="flex gap-2">
-              <button 
-                onClick={() => setShowClock(true)}
-                className={`px-4 py-2 rounded-lg transition-all ${
-                  showClock 
-                    ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                    : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                }`}>
-                <div className="font-medium">แสดง</div>
-                <div className="text-xs opacity-70">แสดงวันที่และนาฬิกา</div>
-              </button>
-              <button 
-                onClick={() => setShowClock(false)}
-                className={`px-4 py-2 rounded-lg transition-all ${
-                  !showClock 
-                    ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                    : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                }`}>
-                <div className="font-medium">ซ่อน</div>
-                <div className="text-xs opacity-70">ไม่แสดงนาฬิกา</div>
-              </button>
-            </div>
-          </div>
-          {showClock && (
-            <div>
-              <label className="block text-sm font-medium text-surface-300 mb-2">รูปแบบเวลา</label>
-              <div className="flex gap-2">
-                <button 
-                  onClick={() => setClockFormat('24h')}
-                  className={`px-4 py-2 rounded-lg transition-all ${
-                    clockFormat === '24h' 
-                      ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                      : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                  }`}>
-                  <div className="font-medium">24 ชั่วโมง</div>
-                  <div className="text-xs opacity-70">14:30</div>
-                </button>
-                <button 
-                  onClick={() => setClockFormat('12h')}
-                  className={`px-4 py-2 rounded-lg transition-all ${
-                    clockFormat === '12h' 
-                      ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                      : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-                  }`}>
-                  <div className="font-medium">12 ชั่วโมง</div>
-                  <div className="text-xs opacity-70">2:30 PM</div>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-      
-      {/* Filter Panel Mode */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Filter size={20} className="text-primary-400" />
-          <h2 className="text-lg font-semibold text-white">ตัวกรอง</h2>
-        </div>
-        <p className="text-sm text-surface-400 mb-3">เลือกรูปแบบการแสดงตัวกรอง</p>
-        <div className="grid grid-cols-3 gap-2">
-          <button 
-            onClick={() => setFilterMode('side')}
-            className={`px-4 py-3 rounded-lg text-left transition-all ${
-              filterMode === 'side' 
-                ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-            }`}>
-            <div className="font-medium">ด้านข้าง</div>
-            <div className="text-xs opacity-70">แสดงตลอดทางขวา</div>
-          </button>
-          <button 
-            onClick={() => setFilterMode('overlay')}
-            className={`px-4 py-3 rounded-lg text-left transition-all ${
-              filterMode === 'overlay' 
-                ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-            }`}>
-            <div className="font-medium">ทับซ้อน</div>
-            <div className="text-xs opacity-70">เลื่อนทับหน้าจอ</div>
-          </button>
-          <button 
-            onClick={() => setFilterMode('hidden')}
-            className={`px-4 py-3 rounded-lg text-left transition-all ${
-              filterMode === 'hidden' 
-                ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-            }`}>
-            <div className="font-medium">ซ่อน</div>
-            <div className="text-xs opacity-70">ซ่อนไว้เปิดจากปุ่ม</div>
-          </button>
-        </div>
-      </div>
-      
-      {/* Navigation Mode */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Layout className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">โหมดนำทาง</h2>
-        </div>
-        <p className="text-sm text-surface-400 mb-3">เลือกวิธีนำทาง (เลือกได้เพียงอย่างเดียว)</p>
-        <div className="flex gap-3">
-          <button 
-            onClick={() => setNavMode('sidebar')}
-            className={`flex-1 px-4 py-3 rounded-lg text-left transition-all ${
-              navMode === 'sidebar' 
-                ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-            }`}>
-            <div className="flex items-center gap-3">
-              <SidebarIcon size={20} />
-              <div>
-                <div className="font-medium">แถบข้าง (Sidebar)</div>
-                <div className="text-xs opacity-70">แสดงเมนูทางซ้ายหรือขวา</div>
-              </div>
-            </div>
-          </button>
-          <button 
-            onClick={() => setNavMode('dock')}
-            className={`flex-1 px-4 py-3 rounded-lg text-left transition-all ${
-              navMode === 'dock' 
-                ? 'bg-primary-600 text-white ring-2 ring-primary-400' 
-                : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'
-            }`}>
-            <div className="flex items-center gap-3">
-              <PanelBottom size={20} />
-              <div>
-                <div className="font-medium">ท็อคด้านล่าง (Dock)</div>
-                <div className="text-xs opacity-70">แสดงเมนูแบบ compact ด้านล่าง</div>
-              </div>
-            </div>
-          </button>
-        </div>
-      </div>
-      
-      {/* Sidebar Settings - only relevant when navMode is sidebar */}
-      {navMode === 'sidebar' && (
-        <div className="card">
-          <div className="flex items-center gap-3 mb-4">
-            <SidebarIcon className="text-primary-400" size={20} />
-            <h2 className="text-lg font-semibold text-white">แถบข้าง</h2>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-surface-300 mb-2">ตำแหน่ง</label>
-              <div className="flex gap-2">
-                <button onClick={() => setSidebarPosition('left')}
-                  className={`px-4 py-2 rounded-lg transition-all ${sidebarPosition === 'left' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
-                  ⬅️ ซ้าย
-                </button>
-                <button onClick={() => setSidebarPosition('right')}
-                  className={`px-4 py-2 rounded-lg transition-all ${sidebarPosition === 'right' ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
-                  ➡️ ขวา
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-surface-300 mb-2">โหมดแสดงผล</label>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  { value: 'auto', label: 'อัตโนมัติ', desc: 'ซ่อน/แสดงเมื่อ hover' },
-                  { value: 'icons', label: 'เฉพาะไอคอน', desc: 'ย่อเหลือแค่ไอคอน' },
-                  { value: 'labels', label: 'ไอคอนและชื่อ', desc: 'แสดงไอคอนและชื่อเมนู' },
-                  { value: 'hidden', label: 'ซ่อน', desc: 'ซ่อนแถบข้าง' }
-                ].map((mode) => (
-                  <button key={mode.value} onClick={() => setSidebarMode(mode.value as any)}
-                    className={`px-4 py-2 rounded-lg text-left transition-all ${
-                      sidebarMode === mode.value ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'
-                    }`}>
-                    <div className="font-medium">{mode.label}</div>
-                    <div className="text-xs opacity-70">{mode.desc}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {/* Dock Settings - only relevant when navMode is dock */}
-      {navMode === 'dock' && (
-        <div className="card">
-          <div className="flex items-center gap-3 mb-4">
-            <PanelBottom className="text-primary-400" size={20} />
-            <h2 className="text-lg font-semibold text-white">ท็อคด้านล่าง</h2>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-surface-300 mb-2">โหมดแสดงผล</label>
-              <div className="flex gap-2">
-                {[
-                  { value: 'show', label: 'แสดง始终' },
-                  { value: 'auto', label: 'อัตโนมัติ', desc: 'ซ่อน/แสดงเมื่อ hover' },
-                  { value: 'hide', label: 'ซ่อน' }
-                ].map((mode) => (
-                  <button key={mode.value} onClick={() => setBottomDockMode(mode.value as any)}
-                    className={`px-4 py-2 rounded-lg text-left transition-all ${
-                      bottomDockMode === mode.value ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'
-                    }`}>
-                    <div className="font-medium">{mode.label}</div>
-                    {mode.desc && <div className="text-xs opacity-70">{mode.desc}</div>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {/* Display Density */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Layout className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">ความหนาแน่นแสดงผล</h2>
-        </div>
+  const renderCalendar = () => (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3">วันเริ่มต้นสัปดาห์</h3>
         <div className="flex gap-2">
+          <button onClick={() => setWeekStartDay(1)}
+            className={`px-4 py-2 rounded-lg transition-all ${weekStartDay === 1 ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+            <div className="font-medium">วันจันทร์</div>
+            <div className="text-xs opacity-70">จ. อ. พ. พฤ. ศ. ส. อา.</div>
+          </button>
+          <button onClick={() => setWeekStartDay(0)}
+            className={`px-4 py-2 rounded-lg transition-all ${weekStartDay === 0 ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+            <div className="font-medium">วันอาทิตย์</div>
+            <div className="text-xs opacity-70">อา. จ. อ. พ. พฤ. ศ. ส.</div>
+          </button>
+        </div>
+      </div>
+      <div className="pt-4 border-t border-surface-700">
+        <h3 className="text-sm font-medium text-surface-300 mb-3"><Filter size={14} className="inline mr-2" />ตัวกรอง</h3>
+        <div className="grid grid-cols-3 gap-2">
           {[
-            { value: 'compact', label: 'กระชับ', desc: 'เล็กที่สุด ใช้พื้นที่เยอะ' },
-            { value: 'normal', label: 'ปกติ', desc: 'ขนาดมาตรฐาน' },
-            { value: 'comfortable', label: 'สะดวกสบาย', desc: 'ใหญ่ขึ้น สบายตา' }
+            { value: 'side', label: 'ด้านข้าง', desc: 'แสดงตลอด' },
+            { value: 'overlay', label: 'ทับซ้อน', desc: 'เลื่อนทับ' },
+            { value: 'hidden', label: 'ซ่อน', desc: 'เปิดจากปุ่ม' },
           ].map((mode) => (
-            <button key={mode.value} onClick={() => setDisplayDensity(mode.value as any)}
-              className={`px-4 py-2 rounded-lg text-left transition-all ${
-                displayDensity === mode.value ? 'bg-primary-600 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'
-              }`}>
+            <button key={mode.value} onClick={() => setFilterMode(mode.value as any)}
+              className={`px-3 py-2 rounded-lg text-left transition-all ${filterMode === mode.value ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
               <div className="font-medium">{mode.label}</div>
               <div className="text-xs opacity-70">{mode.desc}</div>
             </button>
           ))}
         </div>
       </div>
-      
-      {/* User Profile */}
+    </div>
+  )
+
+  const renderNavigation = () => (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3">ท็อคด้านล่าง</h3>
+        <p className="text-xs text-surface-500 mb-3">เลือกวิธีแสดงเมนูนำทาง</p>
+        <div className="flex gap-3">
+          <button onClick={() => { setBottomDockMode('show'); setNavMode('dock') }}
+            className={`flex-1 px-4 py-4 rounded-xl text-left transition-all ${bottomDockMode === 'show' ? 'bg-primary-600 text-white ring-2 ring-primary-400 shadow-lg shadow-primary-500/20' : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'}`}>
+            <div className="flex items-center gap-3">
+              <PanelBottom size={24} />
+              <div>
+                <div className="font-medium">แสดงตลอด</div>
+                <div className="text-xs opacity-70">แสดงเมนูนำทางที่ด้านล่าง</div>
+              </div>
+            </div>
+          </button>
+          <button onClick={() => { setBottomDockMode('auto'); setNavMode('dock') }}
+            className={`flex-1 px-4 py-4 rounded-xl text-left transition-all ${bottomDockMode === 'auto' ? 'bg-primary-600 text-white ring-2 ring-primary-400 shadow-lg shadow-primary-500/20' : 'bg-surface-700 text-surface-400 hover:text-white hover:bg-surface-600'}`}>
+            <div className="flex items-center gap-3">
+              <Monitor size={24} />
+              <div>
+                <div className="font-medium">อัตโนมัติ</div>
+                <div className="text-xs opacity-70">ซ่อน/แสดงเมื่อ hover ด้านล่าง</div>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderAccount = () => (
+    <div className="space-y-6">
       {user && (
-        <div className="card">
-          <div className="flex items-center gap-3 mb-4">
+        <div>
+          <h3 className="text-sm font-medium text-surface-300 mb-3">บัญชีผู้ใช้</h3>
+          <div className="flex items-center gap-3 p-3 bg-surface-800 rounded-xl">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-secondary-400 flex items-center justify-center overflow-hidden">
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-lg font-bold text-white">{user.name.charAt(0).toUpperCase()}</span>
-              )}
+              {user.avatar ? <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" /> : <span className="text-lg font-bold text-white">{user.name.charAt(0).toUpperCase()}</span>}
             </div>
-            <div className="flex-1">
-              <h2 className="text-lg font-semibold text-white">{user.name}</h2>
-              <p className="text-sm text-surface-400">{user.email || `เข้าสู่ระบบด้วย ${user.provider}`}</p>
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-white truncate">{user.name}</div>
+              <div className="text-xs text-surface-400 truncate">{user.email || `เข้าสู่ระบบด้วย ${user.provider}`}</div>
             </div>
-            <div className="px-3 py-1 bg-primary-600/20 text-primary-400 rounded-full text-xs font-medium capitalize">
-              {user.provider}
-            </div>
-          </div>
-          <div className="flex items-center justify-between pt-4 border-t border-surface-700">
-            <div className="text-sm text-surface-400">
-              เข้าร่วมเมื่อ {new Date(user.createdAt).toLocaleDateString('th-TH')}
-            </div>
-            <button onClick={logout}
-              className="px-4 py-2 bg-danger/20 hover:bg-danger/30 text-danger rounded-lg transition-colors font-medium text-sm">
-              ออกจากระบบ
-            </button>
+            <button onClick={logout} className="px-3 py-1.5 bg-danger/20 hover:bg-danger/30 text-danger rounded-lg text-xs font-medium">ออกจากระบบ</button>
           </div>
         </div>
       )}
-      
-      {/* Keyboard Shortcuts Reference */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Keyboard className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">คีย์ลัด (Keyboard Shortcuts)</h2>
-        </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+
+      <div>
+        <h3 className="text-sm font-medium text-surface-300 mb-3"><Keyboard size={14} className="inline mr-2" />คีย์ลัด</h3>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
           {[
             { keys: 'Ctrl+F', desc: 'เปิด/ปิดตัวกรอง' },
             { keys: 'Ctrl+N', desc: 'สร้างรายการใหม่' },
-            { keys: 'Ctrl+D', desc: 'สลับธีม มืด/สว่าง' },
-            { keys: 'Escape', desc: 'ปิดหน้าต่าง/โมดอล' },
-            { keys: '1 / 2 / 3', desc: 'สลับมุมมองปฏิทิน (เดือน/สัปดาห์/วัน)' },
-            { keys: 'Delete', desc: 'ลบรายการที่เลือก' },
+            { keys: 'Ctrl+D', desc: 'สลับธีม' },
+            { keys: 'Escape', desc: 'ปิดหน้าต่าง' },
+            { keys: '1/2/3', desc: 'มุมมองปฏิทิน' },
+            { keys: 'Delete', desc: 'ลบรายการ' },
           ].map(({ keys, desc }) => (
-            <div key={keys} className="flex items-center gap-3 py-1">
-              <kbd className="px-2 py-0.5 bg-surface-700 rounded text-xs font-mono text-primary-300 min-w-[80px] text-center">
-                {keys}
-              </kbd>
-              <span className="text-surface-300">{desc}</span>
+            <div key={keys} className="flex items-center gap-2 py-1">
+              <kbd className="px-1.5 py-0.5 bg-surface-700 rounded text-[10px] font-mono text-primary-300 min-w-[60px] text-center">{keys}</kbd>
+              <span className="text-surface-300 text-xs">{desc}</span>
             </div>
           ))}
         </div>
       </div>
 
-      {/* About */}
-      <div className="card">
-        <div className="flex items-center gap-3 mb-4">
-          <Settings className="text-primary-400" size={20} />
-          <h2 className="text-lg font-semibold text-white">เกี่ยวกับ</h2>
-        </div>
-        <div className="space-y-2 text-surface-400">
-          <p>MyDesk - Personal Productivity & Family Finance App</p>
-          <p>เวอร์ชัน 1.0.0</p>
+      <div className="pt-4 border-t border-surface-700">
+        <p className="text-xs text-surface-500 mb-3">MyDesk v1.0.0 • Personal Productivity & Family Finance</p>
+        <button
+          onClick={() => {
+            setBottomDockMode('show'); setNavMode('dock'); setSidebarPosition('left')
+            setSidebarMode('auto'); setDisplayDensity('normal'); setWeekStartDay(0)
+            window.location.reload()
+          }}
+          className="px-4 py-2 rounded-lg bg-warning/20 text-warning hover:bg-warning/30 transition-all text-sm font-medium"
+        >
+          <RefreshCw size={14} className="inline mr-2" />รีเซ็ตเป็นค่าเริ่มต้น
+        </button>
+      </div>
+    </div>
+  )
+
+  const renderTabContent = () => {
+    switch (activeTab) {
+      case 'appearance': return renderAppearance()
+      case 'data': return renderData()
+      case 'calendar': return renderCalendar()
+      case 'navigation': return renderNavigation()
+      case 'account': return renderAccount()
+      default: return null
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="px-6 pt-6 pb-4">
+        <h1 className="text-xl font-bold text-white">ตั้งค่า</h1>
+      </div>
+
+      <div className="flex flex-1 min-h-0 px-4 pb-4 gap-4">
+        {/* Tab sidebar */}
+        <nav className="flex flex-col gap-1 min-w-[180px] shrink-0">
+          {TABS.map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-left transition-all ${
+                activeTab === tab.id
+                  ? 'bg-primary-600/20 text-primary-400 font-medium'
+                  : 'text-surface-400 hover:bg-surface-800 hover:text-white'
+              }`}
+            >
+              {tab.icon}
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Tab content */}
+        <div className="flex-1 min-w-0 overflow-y-auto pr-2 custom-scrollbar">
+          <div className="card">
+            {renderTabContent()}
+          </div>
         </div>
       </div>
     </div>

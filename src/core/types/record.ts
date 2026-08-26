@@ -7,7 +7,32 @@ export type RecordCategory =
   | 'reminder' 
   | 'goal'
 
-export type ChallengeType = 'currency' | 'number' | 'boolean'
+// ============ NEW: Record Type & SubType ============
+// แยกประเภทข้อมูลชัดเจนขึ้น สำหรับ Desktop + Mobile
+
+export type RecordType = 'goal' | 'event' | 'plan' | 'finance' | 'note'
+
+export type RecordSubType = 
+  // Goal subtypes
+  | 'financial_goal'    // เป้าหมายการเงิน
+  | 'activity_goal'     // เป้าหมายกิจกรรม
+  // Event subtypes  
+  | 'appointment'       // นัดหมาย
+  | 'deadline'          // กำหนดส่ง
+  | 'reminder'          // แจ้งเตือน
+  // Plan subtypes
+  | 'task'              // งาน
+  | 'milestone'         // จุดสำคัญ
+  // Finance subtypes
+  | 'income'            // รายรับ
+  | 'expense'           // รายจ่าย
+  | 'transfer'          // โอนเงิน
+  // Note (no subtype)
+  | undefined
+
+
+
+export type ChallengeType = 'currency' | 'number' | 'day' | 'boolean'
 export type ChallengeAggregation = 'sum' | 'count'
 
 export interface CustomCategory {
@@ -117,8 +142,17 @@ export interface NoteModule {
 export interface Record extends BaseRecord {
   /** Modules enabled on this record. category remains the primary module. */
   modules?: RecordCategory[]
+  
+  // ============ NEW: Type > SubType ============
+  /** ประเภทหลัก: goal, event, plan, finance, note */
+  recordType?: RecordType
+  /** ประเภทย่อย: financial_goal, appointment, task, income, expense ฯลฯ */
+  recordSubType?: RecordSubType
+  
   // Calendar fields
+  /** Events: วันเริ่ม | Finance: วันที่ทำธุรกรรม (ไม่มี endDate) */
   startDate?: string
+  /** Events: วันสิ้นสุด (Finance ไม่ใช้ field นี้) */
   endDate?: string
   allDay?: boolean
   timezone?: string
@@ -127,6 +161,11 @@ export interface Record extends BaseRecord {
   amount?: number
   financeType?: FinanceType
   accountBookId?: string
+  // Bank account info
+  bankAccountId?: string
+  bankName?: string
+  accountName?: string
+  accountNumber?: string
   
   // Plan fields
   progress?: number
@@ -153,10 +192,17 @@ export interface Record extends BaseRecord {
   challengeType?: ChallengeType
   challengeAggregation?: ChallengeAggregation
   targetValue?: number
+  targetValueMin?: number
   challengeUnit?: string
   participantIds?: string[]
   activeDates?: string[]
   customCategoryId?: string
+  /** Event history */
+  completedAt?: string
+  isCompleted?: boolean
+  
+  // Daily count tracking (for goals like "วิ่ง 5 รอบ/วัน")
+  dailyCounts?: { [date: string]: number }
 }
 
 // Record with computed properties for UI
@@ -215,8 +261,68 @@ export const defaultSettings: Settings = {
   theme: 'dark',
   displayDensity: 'compact',
   navMode: 'dock',
-  weekStartDay: 1 as WeekStartDay,
+  weekStartDay: 0 as WeekStartDay,
   showClock: true,
   clockFormat: '24h' as ClockFormat,
   filterMode: 'side' as FilterMode
+}
+
+// ============ Record Type & SubType Labels ============
+// Defined AFTER interfaces to avoid shadowing
+
+type RecordTypeLabel = { label: string; icon: string; color: string; subTypes: RecordSubType[] }
+
+export const RECORD_TYPE_LABELS: {
+  goal: RecordTypeLabel; event: RecordTypeLabel; plan: RecordTypeLabel; finance: RecordTypeLabel; note: RecordTypeLabel
+} = {
+  goal: {
+    label: 'เป้าหมาย',
+    icon: '🎯',
+    color: '#06b6d4',
+    subTypes: ['financial_goal', 'activity_goal'],
+  },
+  event: {
+    label: 'อีเว้นต์',
+    icon: '📅',
+    color: '#8b5cf6',
+    subTypes: ['appointment', 'deadline', 'reminder'],
+  },
+  plan: {
+    label: 'แผนงาน',
+    icon: '📋',
+    color: '#f59e0b',
+    subTypes: ['task', 'milestone'],
+  },
+  finance: {
+    label: 'การเงิน',
+    icon: '💰',
+    color: '#10b981',
+    subTypes: ['income', 'expense', 'transfer'],
+  },
+  note: {
+    label: 'บันทึก',
+    icon: '📝',
+    color: '#64748b',
+    subTypes: [undefined],
+  },
+}
+
+type RecordSubTypeLabel = { label: string; icon: string; color: string }
+
+export const RECORD_SUBTYPE_LABELS: {
+  financial_goal: RecordSubTypeLabel; activity_goal: RecordSubTypeLabel;
+  appointment: RecordSubTypeLabel; deadline: RecordSubTypeLabel; reminder: RecordSubTypeLabel;
+  task: RecordSubTypeLabel; milestone: RecordSubTypeLabel;
+  income: RecordSubTypeLabel; expense: RecordSubTypeLabel; transfer: RecordSubTypeLabel;
+} = {
+  financial_goal: { label: 'เป้าหมายการเงิน', icon: '💰', color: '#10b981' },
+  activity_goal: { label: 'เป้าหมายกิจกรรม', icon: '🏃', color: '#06b6d4' },
+  appointment: { label: 'นัดหมาย', icon: '📅', color: '#8b5cf6' },
+  deadline: { label: 'กำหนดส่ง', icon: '⏰', color: '#ef4444' },
+  reminder: { label: 'แจ้งเตือน', icon: '🔔', color: '#f59e0b' },
+  task: { label: 'งาน', icon: '☑️', color: '#3b82f6' },
+  milestone: { label: 'จุดสำคัญ', icon: '🏁', color: '#8b5cf6' },
+  income: { label: 'รายรับ', icon: '📈', color: '#10b981' },
+  expense: { label: 'รายจ่าย', icon: '📉', color: '#ef4444' },
+  transfer: { label: 'โอนเงิน', icon: '🔄', color: '#3b82f6' },
 }

@@ -26,15 +26,14 @@ const categories = [
 ]
 
 export function FilterPanel() {
-  const { activePage, navMode, isFilterOpen, toggleFilter, filterMode, openRecordForm, selectedFilters, setSelectedFilters, resetFilters } = useUIStore()
+  const { activePage, navMode, isFilterOpen, toggleFilter, filterMode, openRecordForm, selectedFilters, setSelectedFilters, resetFilters, setSelectedSidebarCards } = useUIStore()
   const { records } = useRecordStore()
   const { accountBooks } = useAccountBookStore()
   const { users } = useUserStore()
   const { categories: customCategories } = useCustomCategoryStore()
   const { user: authUser } = useAuthStore()
   const [isExpanded, setIsExpanded] = useState(true)
-  const [isMultiSelectMode, setIsMultiSelectMode] = useState(false)
-  const [showBulkEdit, setShowBulkEdit] = useState(false)
+
   const { searchQuery, selectedCategories, selectedCustomCategories, selectedUsers, dateStart, dateEnd, showFinanceOnly, showHolidayOverlaps, showAppointmentOverlaps } = selectedFilters
 
   // Ctrl+F keyboard shortcut to toggle filter
@@ -61,31 +60,7 @@ export function FilterPanel() {
     resetFilters()
   }, [resetFilters])
 
-  const { selectedRecords, toggleRecordSelection, clearSelection, deleteMultipleRecords, updateRecord } = useRecordStore()
 
-  const handleBulkDelete = async () => {
-    if (selectedRecords.length === 0) return
-    if (!confirm('ต้องการลบ ' + selectedRecords.length + ' รายการหรือไม่?')) return
-    await deleteMultipleRecords(selectedRecords)
-    clearSelection()
-    setIsMultiSelectMode(false)
-  }
-
-  const handleBulkChangeCategory = async (category: string) => {
-    for (const id of selectedRecords) {
-      await updateRecord(id, { category: category as any })
-    }
-    clearSelection()
-    setShowBulkEdit(false)
-  }
-
-  const handleBulkChangeColor = async (color: string) => {
-    for (const id of selectedRecords) {
-      await updateRecord(id, { color })
-    }
-    clearSelection()
-    setShowBulkEdit(false)
-  }
 
   const filteredRecords = useMemo(
     () => filterRecords(records, selectedFilters, authUser?.profileId || 'user1'),
@@ -156,8 +131,68 @@ export function FilterPanel() {
     })
   }, [records])
 
-  // Early return AFTER all hooks are declared
-  if (filterMode === 'hidden' || !isFilterOpen) return null
+  // Early return for hidden mode (BUT NOT for closed filter — we show collapsed icon)
+  if (filterMode === 'hidden') return null
+
+  // Collapsed icon view when filter is closed
+  if (!isFilterOpen) {
+    const categoryCounts = {
+      event: filteredRecords.filter(r => r.category === 'event').length,
+      task: filteredRecords.filter(r => r.category === 'task').length,
+      finance: filteredRecords.filter(r => r.category === 'finance').length,
+      note: filteredRecords.filter(r => r.category === 'note').length,
+      reminder: filteredRecords.filter(r => r.category === 'reminder').length,
+    }
+
+    return (
+      <div className="w-12 h-full flex flex-col items-center py-2 gap-1.5 bg-surface-800 border-l border-surface-700/50 flex-shrink-0">
+        {/* Expand button */}
+        <button
+          onClick={toggleFilter}
+          className="w-8 h-8 flex items-center justify-center rounded-lg
+                     bg-surface-700 hover:bg-surface-600 text-surface-400 hover:text-primary-400
+                     transition-all active:scale-95"
+          title="ขยายตัวกรอง"
+        >
+          <Filter size={14} />
+        </button>
+
+        {/* Active filter indicator */}
+        {hasActiveFilters && (
+          <span className="px-1.5 py-0.5 bg-primary-600 text-white text-[9px] rounded-full font-medium">
+            {filteredRecords.length}
+          </span>
+        )}
+
+        {/* Category badges */}
+        <div className="flex flex-col items-center gap-1 mt-1">
+          {categories.map(cat => {
+            const count = categoryCounts[cat.id as keyof typeof categoryCounts] || 0
+            if (count === 0) return null
+            return (
+              <div
+                key={cat.id}
+                className="w-7 h-7 flex items-center justify-center rounded-md text-[10px] font-bold"
+                style={{ backgroundColor: cat.color + '20', color: cat.color }}
+                title={`${cat.label}: ${count}`}
+              >
+                {count}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Spacer */}
+        <div className="flex-1" />
+
+        {/* Record count */}
+        <div className="text-center">
+          <div className="text-[10px] font-bold text-white">{filteredRecords.length}</div>
+          <div className="text-[8px] text-surface-500">รายการ</div>
+        </div>
+      </div>
+    )
+  }
 
   const filterContent = (
     <>
@@ -249,8 +284,8 @@ export function FilterPanel() {
 
           {/* Holiday and appointment overlays */}
           <div className="space-y-1.5">
-            <button onClick={() => setSelectedFilters({ showHolidayOverlaps: !showHolidayOverlaps })} className={`w-full text-left px-2 py-1.5 rounded-md text-xs ${showHolidayOverlaps ? 'bg-warning/20 text-warning' : 'bg-surface-700 text-surface-400'}`}>🎉 แสดงรายการที่ทับซ้อนวันหยุด</button>
-            <button onClick={() => setSelectedFilters({ showAppointmentOverlaps: !showAppointmentOverlaps })} className={`w-full text-left px-2 py-1.5 rounded-md text-xs ${showAppointmentOverlaps ? 'bg-danger/20 text-danger' : 'bg-surface-700 text-surface-400'}`}>📅 แสดงรายการที่ทับซ้อนนัดหมาย</button>
+            <button onClick={() => setSelectedFilters({ showHolidayOverlaps: !showHolidayOverlaps })} className={`w-full text-left px-2 py-1.5 rounded-md text-xs ${showHolidayOverlaps ? 'bg-warning/20 text-warning' : 'bg-surface-700 text-surface-400'}`}>🎉 วันหยุด</button>
+            <button onClick={() => setSelectedFilters({ showAppointmentOverlaps: !showAppointmentOverlaps })} className={`w-full text-left px-2 py-1.5 rounded-md text-xs ${showAppointmentOverlaps ? 'bg-danger/20 text-danger' : 'bg-surface-700 text-surface-400'}`}>📅 นัดหมาย</button>
           </div>
 
           {/* Users */}
@@ -408,162 +443,6 @@ export function FilterPanel() {
             )
           })()}
 
-          {/* Records List */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-surface-400">รายการที่สร้าง</span>
-                <span className="text-[10px] text-surface-500">({filteredRecords.length})</span>
-              </div>
-              <button
-                onClick={() => {
-                  setIsMultiSelectMode(!isMultiSelectMode)
-                  if (isMultiSelectMode) clearSelection()
-                }}
-                className={`px-2 py-0.5 rounded text-[10px] transition-all ${
-                  isMultiSelectMode
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-surface-700 text-surface-400 hover:text-white'
-                }`}
-              >
-                {isMultiSelectMode ? 'ยกเลิก' : 'เลือก'}
-              </button>
-            </div>
-
-            {/* Bulk action toolbar */}
-            {isMultiSelectMode && selectedRecords.length > 0 && (
-              <div className="flex items-center gap-2 p-2 bg-primary-600/20 border border-primary-500/30 rounded-lg">
-                <CheckSquare size={14} className="text-primary-400" />
-                <span className="text-xs text-primary-400 font-medium">เลือก {selectedRecords.length} รายการ</span>
-                <div className="flex-1" />
-                <button onClick={() => setShowBulkEdit(!showBulkEdit)}
-                  className="px-2 py-1 bg-surface-700 hover:bg-surface-600 text-surface-300 rounded text-[10px] flex items-center gap-1">
-                  <Palette size={10} /> แก้ไข
-                </button>
-                <button onClick={handleBulkDelete}
-                  className="px-2 py-1 bg-danger/20 hover:bg-danger/30 text-danger rounded text-[10px] flex items-center gap-1">
-                  <Trash2 size={10} /> ลบ
-                </button>
-              </div>
-            )}
-
-            {/* Bulk edit panel */}
-            {isMultiSelectMode && showBulkEdit && selectedRecords.length > 0 && (
-              <div className="p-2 bg-surface-700/50 border border-surface-600 rounded-lg space-y-2">
-                <div className="text-[10px] font-medium text-surface-400">เปลี่ยนหมวดหมู่</div>
-                <div className="flex flex-wrap gap-1">
-                  {categories.map(cat => (
-                    <button key={cat.id} onClick={() => handleBulkChangeCategory(cat.id)}
-                      className="px-2 py-1 bg-surface-700 hover:bg-surface-600 text-surface-300 rounded text-[10px] flex items-center gap-1">
-                      <span style={{ color: cat.color }}>{cat.icon}</span> {cat.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="text-[10px] font-medium text-surface-400">เปลี่ยนสี</div>
-                <div className="flex gap-1">
-                  {['#6c5ce7','#00b894','#fd79a8','#fdcb6e','#74b9ff','#a29bfe','#55efc4','#ff7675'].map(c => (
-                    <button key={c} onClick={() => handleBulkChangeColor(c)}
-                      className="w-6 h-6 rounded-full border-2 border-transparent hover:border-white transition-all"
-                      style={{ backgroundColor: c }} />
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="space-y-1.5 max-h-[300px] overflow-auto">
-              {filteredRecords.length === 0 ? (
-                <div className="text-center py-4 text-surface-500 text-xs">
-                  ไม่มีรายการ{hasActiveFilters ? 'ที่ตรงกับตัวกรอง' : ''}
-                </div>
-              ) : (
-                filteredRecords.slice(0, 20).map((record) => {
-                  const catInfo = categories.find(c => c.id === record.category)
-                  const isOverlapping = overlappingPairs.some(
-                    p => p.r1.id === record.id || p.r2.id === record.id
-                  )
-                  const holidayInfo = eventsOnHolidays.find(e => e.record.id === record.id)
-                  const isSelected = selectedRecords.includes(record.id)
-                  
-                  return (
-                    <button
-                      key={record.id}
-                      onClick={() => {
-                        if (isMultiSelectMode) {
-                          toggleRecordSelection(record.id)
-                        } else {
-                          openRecordForm(record.category, record.id)
-                        }
-                      }}
-                      className={`w-full text-left p-2 rounded-lg transition-all hover:bg-surface-700 ${
-                        isOverlapping ? 'ring-1 ring-danger/50' : ''
-                      } ${isSelected ? 'bg-primary-600/20 ring-1 ring-primary-500/50' : ''}`}
-                    >
-                      <div className="flex items-start gap-2">
-                        {isMultiSelectMode && (
-                          <div className="mt-1 flex-shrink-0">
-                            {isSelected ? (
-                              <CheckSquare size={16} className="text-primary-400" />
-                            ) : (
-                              <Square size={16} className="text-surface-500" />
-                            )}
-                          </div>
-                        )}
-                        <div 
-                          className="w-1 h-full min-h-[32px] rounded-full flex-shrink-0 mt-0.5"
-                          style={{ backgroundColor: record.color || catInfo?.color || '#6c5ce7' }}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm">{record.icon || catInfo?.icon || '📅'}</span>
-                            <span className="text-xs font-medium text-white truncate">{record.title}</span>
-                          </div>
-                          {record.startDate && (
-                            <div className="flex items-center gap-1 mt-0.5 text-[10px] text-surface-500">
-                              <Clock size={10} />
-                              {format(parseISO(record.startDate), 'd MMM yy HH:mm', { locale: th })}
-                              {record.endDate && (
-                                <> - {format(parseISO(record.endDate), 'HH:mm', { locale: th })}</>
-                              )}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-1.5 mt-1">
-                            <span 
-                              className="px-1.5 py-0.5 rounded text-[9px]"
-                              style={{ backgroundColor: `${catInfo?.color}20`, color: catInfo?.color }}
-                            >
-                              {catInfo?.label}
-                            </span>
-                            {isOverlapping && (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] bg-danger/20 text-danger">
-                                ซ้อนทับ
-                              </span>
-                            )}
-                            {holidayInfo && (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] bg-warning/20 text-warning">
-                                🎉 {holidayInfo.holiday.name.substring(0, 15)}...
-                              </span>
-                            )}
-                            {record.amount !== undefined && (
-                              <span className={`text-[9px] font-medium ${
-                                record.financeType === 'income' ? 'text-success' : 'text-danger'
-                              }`}>
-                                {record.financeType === 'income' ? '+' : '-'}{record.amount.toLocaleString()}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </button>
-                  )
-                })
-              )}
-              {filteredRecords.length > 20 && (
-                <div className="text-center py-2 text-[10px] text-surface-500">
-                  แสดง 20 จาก {filteredRecords.length} รายการ
-                </div>
-              )}
-            </div>
-          </div>
-          
           {/* Overlap Detection */}
           {overlappingPairs.length > 0 && (
             <div className="bg-danger/10 border border-danger/30 rounded-lg p-3 space-y-2">
@@ -572,7 +451,12 @@ export function FilterPanel() {
                 อีเว้นต์ที่ซ้อนทับกัน ({overlappingPairs.length})
               </div>
               {overlappingPairs.slice(0, 3).map((pair, idx) => (
-                <div key={idx} className="text-xs space-y-1">
+                <button
+                  key={idx}
+                  onClick={() => setSelectedSidebarCards([pair.r1.id, pair.r2.id])}
+                  className="w-full text-left text-xs space-y-1 p-2 rounded-lg hover:bg-danger/10 transition-colors cursor-pointer"
+                  title="คลิกเพื่อเลือกอีเว้นต์ที่ทับซ้อน"
+                >
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: pair.r1.color || '#6c5ce7' }} />
                     <span className="text-surface-300 truncate">{pair.r1.title}</span>
@@ -588,7 +472,7 @@ export function FilterPanel() {
                       {' '}{format(parseISO(pair.r1.startDate), 'd MMM yyyy', { locale: th })}
                     </div>
                   )}
-                </div>
+                </button>
               ))}
             </div>
           )}

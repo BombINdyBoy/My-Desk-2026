@@ -1,10 +1,10 @@
 import React from 'react'
-import { X, Target, Plus, Calendar, Ban } from 'lucide-react'
+import { X, Target, Plus, Calendar, Ban, StickyNote, CheckSquare, Banknote, TrendingUp, TrendingDown } from 'lucide-react'
 import { Record } from '../../core/types/record'
 import { formatDateShort } from '../../core/utils/date'
 import { recordIsActiveOnDate } from '../../core/utils/recordFilters'
 
-export type ActionChoice = 'achieve' | 'add' | 'adjust' | 'disable' | 'edit' | 'delete'
+export type ActionChoice = 'achieve' | 'add' | 'adjust' | 'disable' | 'edit' | 'delete' | 'add-note' | 'add-task' | 'add-event' | 'add-income' | 'add-expense' | 'add-finance'
 
 interface ActionChoiceModalProps {
   isOpen: boolean
@@ -98,7 +98,7 @@ export function ActionChoiceModal({ isOpen, date, events, onSelect, onClose, can
             </div>
           )}
           <p className="text-xs text-surface-500 mb-2">เลือกสิ่งที่ต้องการทำ:</p>
-          {actions.filter(action => action.id !== 'disable' && (action.id !== 'achieve' || hasActiveEvent)).map(action => (
+          {actions.filter(action => action.id !== 'disable' && action.id !== 'add' && (action.id !== 'achieve' || hasActiveEvent)).map(action => (
             <button
               key={action.id}
               onClick={() => {
@@ -117,6 +117,37 @@ export function ActionChoiceModal({ isOpen, date, events, onSelect, onClose, can
               </div>
             </button>
           ))}
+
+          {/* Add New — Multi-type grid */}
+          <div className="pt-1">
+            <p className="text-xs text-surface-500 mb-2">เพิ่มรายการใหม่:</p>
+            <div className="grid grid-cols-3 gap-2">
+              <button onClick={() => onSelect('add-note')} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 transition-all">
+                <StickyNote size={18} className="text-amber-400" />
+                <span className="text-[10px] font-medium text-white">โน๊ต</span>
+              </button>
+              <button onClick={() => onSelect('add-event')} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all">
+                <Calendar size={18} className="text-cyan-400" />
+                <span className="text-[10px] font-medium text-white">นัดหมาย</span>
+              </button>
+              <button onClick={() => onSelect('add-task')} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all">
+                <CheckSquare size={18} className="text-emerald-400" />
+                <span className="text-[10px] font-medium text-white">งาน</span>
+              </button>
+              <button onClick={() => onSelect('add-income')} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-green-500/30 bg-green-500/10 hover:bg-green-500/20 transition-all">
+                <TrendingUp size={18} className="text-green-400" />
+                <span className="text-[10px] font-medium text-white">รายรับ</span>
+              </button>
+              <button onClick={() => onSelect('add-expense')} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 transition-all">
+                <TrendingDown size={18} className="text-red-400" />
+                <span className="text-[10px] font-medium text-white">รายจ่าย</span>
+              </button>
+              <button onClick={() => onSelect('add-finance')} className="flex flex-col items-center gap-1.5 p-2.5 rounded-xl border border-primary-500/30 bg-primary-600/10 hover:bg-primary-600/20 transition-all">
+                <Banknote size={18} className="text-primary-400" />
+                <span className="text-[10px] font-medium text-white">เงินเก็บ</span>
+              </button>
+            </div>
+          </div>
           {canManage && (
             <>
               <button onClick={() => onSelect('edit')} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-slate-500/30 bg-slate-500/10 hover:bg-slate-500/20 text-left">

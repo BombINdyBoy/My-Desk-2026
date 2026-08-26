@@ -60,11 +60,17 @@ function RecordObject({ record, onClick }: { record: Record; onClick: () => void
 
 export function HomePage() {
   const { records } = useRecordStore()
-  const { openRecordForm, setActivePage, selectedFilters } = useUIStore()
+  const { openRecordForm, setActivePage, selectedFilters, selectedSidebarCards } = useUIStore()
   const { user } = useAuthStore()
   const [selectedPanel, setSelectedPanel] = useState<DashboardPanel>('calendar')
   const today = new Date()
-  const filteredRecords = filterRecords(records, selectedFilters, user?.profileId || 'user1')
+  const filteredRecords = useMemo(() => {
+    let filtered = filterRecords(records, selectedFilters, user?.profileId || 'user1')
+    if (selectedSidebarCards.length > 0) {
+      filtered = filtered.filter(r => selectedSidebarCards.includes(r.id))
+    }
+    return filtered
+  }, [records, selectedFilters, user?.profileId, selectedSidebarCards])
 
   const todayRecords = useMemo(() => filteredRecords.filter(record => recordIsActiveOnDate(record, today)), [filteredRecords, today])
   const financeRecords = useMemo(() => filteredRecords.filter(record => record.amount !== undefined || recordModules(record).includes('finance')), [filteredRecords])

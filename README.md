@@ -2,7 +2,7 @@
 
 > **Personal Productivity & Family Finance App** — แอปพลิเคชันจัดการชีวิตส่วนตัวและครอบครัว
 
-![MyDesk](https://img.shields.io/badge/MyDesk-v1.0.0-purple)
+![MyDesk](https://img.shields.io/badge/MyDesk-v1.1.0-purple)
 ![Electron](https://img.shields.io/badge/Electron-31-blue)
 ![React](https://img.shields.io/badge/React-18-61dafb)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178c6)
@@ -12,12 +12,48 @@
 
 ## 📸 ฟีเจอร์หลัก
 
-- 📅 **ปฏิทิน** — ดูแบบเดือน/สัปดาห์/วัน, drag-to-select, multi-select
-- 📝 **รายการ Multi-function** — เหตุการณ์, งาน, การเงิน, บันทึก, แจ้งเตือน, เป้าหมาย
-- 💰 **การเงิน** — สมุดบัญชี, คำนวณดอกเบี้ย, ติดตามเป้าหมายออมเงิน
-- 🔔 **แจ้งเตือน** — ตั้งเวลา, ซ้ำรายวัน/รายสัปดาห์/รายเดือน
-- 👤 **Social Login** — Google, LINE, Facebook, TikTok
-- 🎛️ **ตั้งค่า** — ธีม, ภาษา, โหมดนำทาง, ความหนาแน่น, นาฬิกา
+### 🗓️ ปฏิทิน
+- ดูแบบเดือน/สัปดาห์/วัน, drag-to-select, multi-select
+- คลิกวันว่าง → สร้าง โน๊ต/นัดหมาย/งาน/รายรับ/รายจ่าย/เงินเก็บ
+- คลิกวันที่มีอีเว้นต์ → ActionChoiceModal (เพิ่ม/แก้ไข/ยกเลิกวัน)
+
+### 💰 การเงิน
+- สมุดบัญชีการเงิน + รายการเดินบัญชี
+- กราฟรายวัน + กราฟสัดส่วนผู้ออม
+- บัญชีแยกประเภท (ส่วนตัว/ร่วม/เป้าหมาย)
+
+### 🏦 บัญชีส่วนตัว
+- บัญชีธนาคาร + เงินสด + บัตรเครดิต + กระเป๋าเงินออนไลน์
+- เงินตราต่างประเทศ + คริปโต
+- ธนาคาก dropdown 14 ธนาคากไทย พร้อม emoji logo
+
+### 🤝 บัญชีร่วม
+- บัญชีครอบครัว (เงินหมุนเวียน/เงินเก็บ/ทริป/การศึกษาลูก)
+- เลือกสมาชิกผู้ใช้งานร่วม
+- สิทธิ์การใช้งาน (เจ้าของ/ร่วม/ลูก/บัตรเสริม)
+
+### 🤖 LINE Bot
+- สั่งงานผ่านข้อความภาษาไทยสั้นๆ
+- บันทึกรายรับ/รายจ่าย/โอนเงิน/ดูยอดเงิน/ประวัติ
+- บันทึกโน๊ต/นัดหมาย/งาน
+- รองรับทั้งตัวเลขและคำไทย
+
+### 🛡️ ระบบสิทธิ์
+- 3 ระดับสิทธิ์: เจ้าของ/สมาชิก/ลูก
+- แยกข้อมูลส่วนตัวและส่วนรวม
+
+### 📧 Email Integration
+- รับอีเมลและสร้างแผนงานอัตโนมัติ
+- ส่งแผนงานกลับทางอีเมล
+
+### 🏦 Bank Sync
+- Import CSV จากแอพธนาคาร
+- Auto-categorize ธุรกรรม
+
+### 🎛️ ตั้งค่า
+- ธีม (dark/light), ภาษา (TH/EN)
+- โหมดนำทาง (dock auto-hide)
+- ความหนาแน่น, นาฬิกา, วันเริ่มสัปดาห์
 
 ---
 
@@ -50,6 +86,17 @@ cp .env.example .env.local
 npm run dev
 ```
 
+### วิธีที่ 3: ติดตั้งบน Android (PWA)
+
+```bash
+# Build สำหรับ PWA
+npm run build
+
+# Deploy ขึ้น Vercel/Netlify
+# เปิด Chrome บน Android → เข้าเว็บ
+# กด ⋮ → "เพิ่มลงหน้าจอหลัก"
+```
+
 ---
 
 ## 📚 เอกสารทั้งหมด
@@ -60,9 +107,9 @@ npm run dev
 | 📋 [แผนการ Implement](IMPLEMENTATION_PLAN.md) | แผนงานและฟีเจอร์ทั้งหมด |
 | 🗺️ [Roadmap](ROADMAP.md) | แผนการพัฒนาระยะยาว |
 | 🏗️ [สถาปัตยกรรมระบบ](ARCHITECTURE.md) | โครงสร้างและข้อมูลไหลในระบบ |
-| 🤖 [คู่มือทำงานกับ AI](AI_GUIDE.md) | วิธีสื่อสารและสั่งงาน AI Agent |
-| 🤝 [คู่มือการมีส่วนร่วม](CONTRIBUTING.md) | วิธี contribute โค้ด |
-| 📋 [คู่มือเก็บ Requirement](REQUIREMENTS_GATHERING.md) | คำถามที่ควรถามเมื่อรับงาน |
+| 🛡️ [ระบบสิทธิ์](PERMISSIONS.md) | ระบบสิทธิ์การเข้าถึงข้อมูล |
+| 📧 [Email Integration](EMAIL_INTEGRATION.md) | การเชื่อมต่ออีเมล |
+| 🏦 [Bank Sync](BANK_SYNC.md) | การเชื่อมต่อธนาคาร |
 
 ---
 
@@ -77,6 +124,8 @@ npm run dev
 | Database | SQLite (better-sqlite3) |
 | Build | Vite + electron-builder |
 | Icons | Lucide React |
+| Charts | Recharts |
+| PWA | vite-plugin-pwa |
 
 ---
 
@@ -87,9 +136,21 @@ mydesk/
 ├── electron/          # Electron main process
 ├── src/
 │   ├── components/    # UI components
-│   ├── core/          # Stores, types, utils
+│   │   ├── calendar/  # Calendar views
+│   │   ├── common/    # Shared components
+│   │   ├── finance/   # Finance components
+│   │   ├── layout/    # Layout components
+│   │   └── records/   # Record components
+│   ├── core/
+│   │   ├── data/      # Static data (Thai banks)
+│   │   ├── linebot/   # LINE Bot integration
+│   │   ├── store/     # Zustand stores
+│   │   ├── types/     # TypeScript types
+│   │   └── utils/     # Utilities
 │   ├── pages/         # Page components
 │   └── i18n/          # Translations
+├── android/           # Capacitor Android
+├── public/            # Static assets
 ├── start.sh           # Quick start (Linux/macOS)
 └── start.bat          # Quick start (Windows)
 ```

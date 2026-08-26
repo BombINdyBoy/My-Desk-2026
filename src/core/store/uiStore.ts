@@ -5,12 +5,12 @@ import { loadFromStorage, saveToStorage } from './storage'
 export type Theme = 'dark' | 'light'
 
 type ViewMode = 'month' | 'week' | 'day'
-export type ActivePage = 'home' | 'calendar' | 'projects' | 'wizard' | 'kanban' | 'documents' | 'finance' | 'notes' | 'settings'
+export type ActivePage = 'onboarding' | 'home' | 'calendar' | 'projects' | 'wizard' | 'kanban' | 'todos' | 'finance' | 'notes' | 'settings' | 'accounts' | 'linebot' | 'line-sim' | 'data-manager'
 
 // Keys persisted to localStorage
 const LS_KEYS = [
-  'sidebarPosition', 'sidebarMode', 'bottomDock', 'displayDensity',
-  'navMode', 'weekStartDay', 'showClock', 'clockFormat', 'filterMode', 'theme'
+  'sidebarPosition', 'sidebarMode', 'bottomDockMode', 'displayDensity',
+  'navMode', 'weekStartDay', 'showClock', 'clockFormat', 'filterMode', 'theme', 'dockOrder'
 ] as const
 
 interface UIState {
@@ -22,6 +22,7 @@ interface UIState {
   // Bottom Dock
   bottomDockMode: Settings['bottomDock']
   isDockHovered: boolean
+  dockOrder: string[]
   
   // Active page
   activePage: ActivePage
@@ -47,6 +48,8 @@ interface UIState {
   setSidebarHovered: (hovered: boolean) => void
   setBottomDockMode: (mode: Settings['bottomDock']) => void
   setDockHovered: (hovered: boolean) => void
+  setDockOrder: (order: string[]) => void
+  moveDockItem: (fromIndex: number, toIndex: number) => void
   setDisplayDensity: (density: DisplayDensity) => void
   setNavMode: (mode: NavMode) => void
   setActivePage: (page: ActivePage) => void
@@ -81,6 +84,13 @@ interface UIState {
   // Theme
   theme: Theme
   setTheme: (theme: Theme) => void
+
+  // Event Sidebar
+  isEventSidebarCollapsed: boolean
+  setEventSidebarCollapsed: (collapsed: boolean) => void
+  toggleEventSidebar: () => void
+  selectedSidebarCards: string[]
+  setSelectedSidebarCards: (ids: string[]) => void
 
   // Filter Panel
   filterMode: FilterMode
@@ -129,6 +139,7 @@ export const useUIStore = create<UIState>((set, get) => {
     // Bottom dock
     bottomDockMode: persisted.bottomDockMode ?? defaultSettings.bottomDock,
     isDockHovered: false,
+    dockOrder: (persisted.dockOrder as string[]) || ['home', 'calendar', 'kanban', 'todos', 'finance', 'accounts', 'notes', 'linebot', 'line-sim', 'data-manager', 'settings'],
     
     // Display Density
     displayDensity: persisted.displayDensity ?? defaultSettings.displayDensity,
@@ -144,12 +155,16 @@ export const useUIStore = create<UIState>((set, get) => {
     // Theme
     theme: (persisted.theme as Theme) ?? 'dark',
 
+    // Event Sidebar
+    isEventSidebarCollapsed: persisted.isEventSidebarCollapsed ?? false,
+    selectedSidebarCards: [],
+
     // Filter Panel
     filterMode: persisted.filterMode ?? defaultSettings.filterMode,
     isFilterOpen: true,
     
-    // Active page
-    activePage: 'home',
+    // Active page (show onboarding for first-time users)
+    activePage: (typeof window !== 'undefined' && localStorage.getItem('mydesk-onboarding-completed') === 'true') ? 'home' : 'onboarding',
     
     // Calendar
     calendarView: 'month',
@@ -201,6 +216,20 @@ export const useUIStore = create<UIState>((set, get) => {
       set({ isDockHovered: hovered })
     },
     
+    setDockOrder: (order) => {
+      set({ dockOrder: order })
+      saveToStorage('setting:dockOrder', JSON.stringify(order))
+    },
+    
+    moveDockItem: (fromIndex, toIndex) => {
+      const { dockOrder } = get()
+      const newOrder = [...dockOrder]
+      const [moved] = newOrder.splice(fromIndex, 1)
+      newOrder.splice(toIndex, 0, moved)
+      set({ dockOrder: newOrder })
+      saveToStorage('setting:dockOrder', JSON.stringify(newOrder))
+    },
+    
     setDisplayDensity: (density: DisplayDensity) => {
       set({ displayDensity: density })
       get().saveSettings()
@@ -229,6 +258,18 @@ export const useUIStore = create<UIState>((set, get) => {
     setTheme: (theme: Theme) => {
       set({ theme })
       get().saveSettings()
+    },
+
+    setEventSidebarCollapsed: (collapsed: boolean) => {
+      set({ isEventSidebarCollapsed: collapsed })
+    },
+    
+    toggleEventSidebar: () => {
+      set(state => ({ isEventSidebarCollapsed: !state.isEventSidebarCollapsed }))
+    },
+
+    setSelectedSidebarCards: (ids: string[]) => {
+      set({ selectedSidebarCards: ids })
     },
 
     setFilterMode: (mode: FilterMode) => {
@@ -291,9 +332,9 @@ export const useUIStore = create<UIState>((set, get) => {
         set({
           sidebarPosition: (sidebarPos as Settings['sidebarPosition']) || defaultSettings.sidebarPosition,
           sidebarMode: (sidebarMod as Settings['sidebarMode']) || defaultSettings.sidebarMode,
-          bottomDockMode: (bottomDock as Settings['bottomDock']) || defaultSettings.bottomDock,
+          bottomDockMode: defaultSettings.bottomDock,
           displayDensity: (density as DisplayDensity) || defaultSettings.displayDensity,
-          navMode: useDockDefault ? 'dock' : ((nav as NavMode) || defaultSettings.navMode),
+          navMode: 'dock',
           weekStartDay: (weekStart as unknown as WeekStartDay) ?? defaultSettings.weekStartDay,
           showClock: (await window.electronAPI.settings.get('showClock')) !== 'false',
           clockFormat: ((await window.electronAPI.settings.get('clockFormat')) as ClockFormat) || defaultSettings.clockFormat,

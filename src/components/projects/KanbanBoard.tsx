@@ -446,11 +446,11 @@ export function KanbanBoard() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setActivePage('documents')}
+            onClick={() => setActivePage('notes')}
             className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-surface-700 hover:bg-surface-600
                        text-surface-300 hover:text-white rounded-lg transition-colors"
           >
-            <FileText size={14} /> เอกสาร
+            <FileText size={14} /> บันทึก
           </button>
           <button
             onClick={() => setActivePage('wizard')}

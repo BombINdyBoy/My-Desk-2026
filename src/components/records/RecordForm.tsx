@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Calendar, Wallet, FileText, Bell, Target, X, Check } from 'lucide-react'
+import { Calendar, Wallet, FileText, Bell, Target, X, Check, CreditCard, Plus } from 'lucide-react'
 import { Modal } from '../common/Modal'
 import { Input } from '../common/Input'
 import { Button } from '../common/Button'
@@ -8,7 +8,9 @@ import { useRecordStore } from '../../core/store/recordStore'
 import { useUserStore } from '../../core/store/userStore'
 import { useCustomCategoryStore } from '../../core/store/customCategoryStore'
 import { useAuthStore } from '../../core/store/authStore'
+import { useBankAccountStore, getBankAccountTypeLabel, getBankAccountTypeIcon } from '../../core/store/bankAccountStore'
 import { Record, RecordCategory, ChallengeType } from '../../core/types/record'
+import { BankAccountType } from '../../core/types/bankAccount'
 import { toLocalDateTimeInput, dateKey } from '../../core/utils/date'
 
 const categoryOptions: Array<{ value: RecordCategory; icon: React.ReactNode; label: string }> = [
@@ -38,6 +40,14 @@ interface FormData {
   // Finance fields
   amount: string
   financeType: 'income' | 'expense' | 'transfer' | 'savings'
+  // Bank account (selector or new)
+  bankAccountId: string
+  createNewBankAccount: boolean
+  // Bank account info (for new account)
+  bankName: string
+  accountName: string
+  accountNumber: string
+  bankAccountType: BankAccountType
   // Plan fields
   progress: string
   deadline: string
@@ -53,6 +63,7 @@ interface FormData {
   challengeType: ChallengeType
   challengeUnit: string
   targetValue: string
+  targetValueMin: string
 }
 
 const defaultFormData: FormData = {
@@ -66,6 +77,12 @@ const defaultFormData: FormData = {
   allDay: false,
   amount: '',
   financeType: 'expense',
+  bankAccountId: '',
+  createNewBankAccount: false,
+  bankName: '',
+  accountName: '',
+  accountNumber: '',
+  bankAccountType: 'savings',
   progress: '0',
   deadline: '',
   reminderTime: '',
@@ -77,7 +94,8 @@ const defaultFormData: FormData = {
   customCategoryId: '',
   challengeType: 'currency',
   challengeUnit: 'บาท',
-  targetValue: ''
+  targetValue: '',
+  targetValueMin: ''
 }
 
 function dateKeysBetween(start: Date, end: Date): string[] {
@@ -120,6 +138,12 @@ export function RecordForm() {
         allDay: editingRecord.allDay || false,
         amount: editingRecord.amount?.toString() || '',
         financeType: editingRecord.financeType || 'expense',
+        bankAccountId: editingRecord.bankAccountId || '',
+        createNewBankAccount: false,
+        bankName: editingRecord.bankName || '',
+        accountName: editingRecord.accountName || '',
+        accountNumber: editingRecord.accountNumber || '',
+        bankAccountType: 'savings',
         progress: editingRecord.progress?.toString() || '0',
         deadline: editingRecord.deadline?.slice(0, 16) || '',
         reminderTime: editingRecord.reminderTime?.slice(0, 16) || '',
@@ -133,7 +157,8 @@ export function RecordForm() {
         customCategoryId: editingRecord.customCategoryId || '',
         challengeType: editingRecord.challengeType || 'currency',
         challengeUnit: editingRecord.challengeUnit || 'บาท',
-        targetValue: editingRecord.targetValue?.toString() || ''
+        targetValue: editingRecord.targetValue?.toString() || '',
+        targetValueMin: editingRecord.targetValueMin?.toString() || ''
       })
       setEnabledModules(editingRecord.modules?.length ? editingRecord.modules : [editingRecord.category])
     } else {
@@ -198,6 +223,35 @@ export function RecordForm() {
     if (enabledModules.includes('finance') && formData.amount) {
       recordData.amount = parseFloat(formData.amount)
       recordData.financeType = formData.financeType
+      
+      // Handle bank account
+      if (formData.createNewBankAccount && formData.bankName) {
+        // Create new bank account
+        const { addAccount } = useBankAccountStore.getState()
+        const newAccount = await addAccount({
+          name: formData.bankName,
+          bankName: formData.bankName,
+          accountName: formData.accountName,
+          accountNumber: formData.accountNumber,
+          type: formData.bankAccountType,
+          color: '#6c5ce7',
+          icon: getBankAccountTypeIcon(formData.bankAccountType)
+        })
+        recordData.bankAccountId = newAccount.id
+        recordData.bankName = newAccount.bankName
+        recordData.accountName = newAccount.accountName
+        recordData.accountNumber = newAccount.accountNumber
+      } else if (formData.bankAccountId) {
+        // Use existing bank account
+        const { getAccountById } = useBankAccountStore.getState()
+        const account = getAccountById(formData.bankAccountId)
+        if (account) {
+          recordData.bankAccountId = account.id
+          recordData.bankName = account.bankName
+          recordData.accountName = account.accountName
+          recordData.accountNumber = account.accountNumber
+        }
+      }
     }
     
     if (enabledModules.includes('goal')) {
@@ -205,6 +259,7 @@ export function RecordForm() {
       recordData.challengeType = formData.challengeType
       recordData.challengeAggregation = formData.challengeType === 'boolean' ? 'count' : 'sum'
       recordData.targetValue = formData.targetValue ? parseFloat(formData.targetValue) : undefined
+      recordData.targetValueMin = formData.targetValueMin ? parseFloat(formData.targetValueMin) : undefined
       recordData.challengeUnit = formData.challengeUnit
       if (formData.deadline) {
         recordData.deadline = new Date(formData.deadline).toISOString()
@@ -433,26 +488,165 @@ export function RecordForm() {
                 </select>
               </div>
             </div>
+            {/* Bank account selector */}
+            <div className="pt-3 border-t border-surface-600 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-xs text-surface-400">บัญชีที่ใช้เก็บ (ถ้ามี)</div>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, createNewBankAccount: !formData.createNewBankAccount })}
+                  className="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1"
+                >
+                  <Plus size={12} /> {formData.createNewBankAccount ? 'เลือกบัญชีเดิม' : 'สร้างบัญชีใหม่'}
+                </button>
+              </div>
+              
+              {!formData.createNewBankAccount ? (
+                // Select existing bank account
+                <div>
+                  <label className="block text-sm font-medium text-surface-300 mb-1">เลือกบัญชี</label>
+                  <select
+                    value={formData.bankAccountId}
+                    onChange={(e) => setFormData({ ...formData, bankAccountId: e.target.value })}
+                    className="input w-full"
+                  >
+                    <option value="">— ไม่ระบุบัญชี —</option>
+                    {useBankAccountStore.getState().accounts.map(account => (
+                      <option key={account.id} value={account.id}>
+                        {getBankAccountTypeIcon(account.type)} {account.bankName} - {account.accountName} ({account.accountNumber})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                // Create new bank account
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-surface-300 mb-1">ประเภทบัญชี</label>
+                    <select
+                      value={formData.bankAccountType}
+                      onChange={(e) => setFormData({ ...formData, bankAccountType: e.target.value as BankAccountType })}
+                      className="input w-full"
+                    >
+                      <option value="savings">🏦 เงินเก็บ</option>
+                      <option value="income_expense">💰 รายรับ/รายจ่าย</option>
+                      <option value="family">👨‍👩‍👧‍👦 บัญชีครอบครัว</option>
+                      <option value="company">🏢 บัญชีบริษัท</option>
+                      <option value="cash">💵 เงินสด</option>
+                      <option value="other">📋 อื่นๆ</option>
+                    </select>
+                  </div>
+                  <Input
+                    label="ชื่อธนาคาร"
+                    value={formData.bankName}
+                    onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                    placeholder="เช่น ธนาคารกสิกรไทย"
+                  />
+                  <Input
+                    label="ชื่อบัญชี"
+                    value={formData.accountName}
+                    onChange={(e) => setFormData({ ...formData, accountName: e.target.value })}
+                    placeholder="ชื่อบนบัญชี"
+                  />
+                  <Input
+                    label="เลขบัญชี"
+                    value={formData.accountNumber}
+                    onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
+                    placeholder="xxx-x-x-x-x"
+                  />
+                </div>
+              )}
+            </div>
           </div>
         )}
         
         {/* Goal Module */}
-        {hasModule('goal') && (
-          <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
-            <h3 className="font-medium text-white flex items-center gap-2">
-              <Target size={18} /> แผนงานและเป้าหมาย
-            </h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-surface-300 mb-1">ชนิดภารกิจ</label>
-                <select value={formData.challengeType} onChange={e => setFormData({ ...formData, challengeType: e.target.value as ChallengeType })} className="input w-full">
-                  <option value="currency">ออมเงิน</option>
-                  <option value="number">จำนวน/ครั้ง</option>
-                  <option value="boolean">ทำหรือไม่ทำ (Yes/No)</option>
-                </select>
+        {hasModule('goal') && (() => {           const hasFinance = hasModule('finance')
+           const isDayType = formData.challengeType === 'day'
+           const isCurrency = hasFinance
+          const maxDays = formData.activeDates.length || 1
+          
+          return (
+            <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
+              <h3 className="font-medium text-white flex items-center gap-2">
+                <Target size={18} /> แผนงานและเป้าหมาย
+              </h3>
+              <div className="grid grid-cols-2 gap-4">
+                {/* Challenge type selection */}
+                <div className="col-span-2">
+                  <label className="block text-sm font-medium text-surface-300 mb-1">ชนิดภารกิจ</label>
+                  <div className="flex gap-2">
+                    {isCurrency ? (
+                      <button type="button" onClick={() => setFormData({ ...formData, challengeType: 'currency', challengeUnit: 'บาท' })}
+                        className={`px-4 py-2 rounded-lg transition-all ${formData.challengeType === 'currency' ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+                        💰 สกุลเงิน
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" onClick={() => setFormData({ ...formData, challengeType: 'number', challengeUnit: 'ครั้ง' })}
+                          className={`px-4 py-2 rounded-lg transition-all ${formData.challengeType === 'number' ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+                          🔢 จำนวน
+                        </button>
+                        <button type="button" onClick={() => setFormData({ ...formData, challengeType: 'day', challengeUnit: 'วัน' })}
+                          className={`px-4 py-2 rounded-lg transition-all ${formData.challengeType === 'day' ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+                          📅 วัน
+                        </button>
+                        <button type="button" onClick={() => setFormData({ ...formData, challengeType: 'boolean', challengeUnit: 'ครั้ง' })}
+                          className={`px-4 py-2 rounded-lg transition-all ${formData.challengeType === 'boolean' ? 'bg-primary-600 text-white ring-2 ring-primary-400' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+                          ☑️ ทำ/ไม่ทำ
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {/* Unit selection for number/day type */}
+                {!isCurrency && formData.challengeType !== 'boolean' && (
+                  <div>
+                    <label className="block text-sm font-medium text-surface-300 mb-1">หน่วย</label>
+                    <select value={formData.challengeUnit} onChange={e => setFormData({ ...formData, challengeUnit: e.target.value })} className="input w-full">
+                      <option value="ครั้ง">ครั้ง</option>
+                      <option value="รอบ">รอบ</option>
+                      <option value="วัน">วัน</option>
+                    </select>
+                  </div>
+                )}
+                {/* Currency goal */}
+                {isCurrency && formData.challengeType === 'currency' && (
+                  <>
+                    <Input label="เป้าหมาย (สูงสุด)" type="number" min="0" value={formData.targetValue} onChange={e => setFormData({ ...formData, targetValue: e.target.value })} placeholder="1200" />
+                    <Input label="หน่วย" value={formData.challengeUnit} onChange={e => setFormData({ ...formData, challengeUnit: e.target.value })} placeholder="บาท" />
+                  </>
+                )}
+                {/* Number type goals */}
+                {formData.challengeType === 'number' && (
+                  <>
+                    <Input label="เป้าหมายต่ำสุด" type="number" min="0" value={formData.targetValueMin} onChange={e => setFormData({ ...formData, targetValueMin: e.target.value })} placeholder="10" />
+                    <Input label="เป้าหมายสูงสุด" type="number" min="0" value={formData.targetValue} onChange={e => setFormData({ ...formData, targetValue: e.target.value })} placeholder="30" />
+                  </>
+                )}
+                {/* Day type: auto-calc max days from calendar */}
+                {formData.challengeType === 'day' && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-surface-300 mb-1">จำนวนวันทั้งหมด (จากปฎิทิน)</label>
+                      <div className="px-4 py-2 bg-surface-600 rounded-lg text-white font-medium">
+                        {maxDays} วัน
+                      </div>
+                    </div>
+                    <Input label="เป้าหมายต่ำสุด (วัน)" type="number" min="1" max={maxDays} value={formData.targetValueMin} onChange={e => setFormData({ ...formData, targetValueMin: e.target.value })} placeholder="10" />
+                    <div className="col-span-2">
+                      <div className="text-xs text-surface-400">เป้าหมายสูงสุด: {maxDays} วัน (นับจากวันที่เลือกในปฎิทิน)</div>
+                    </div>
+                  </>
+                )}
+                {formData.challengeType === 'boolean' && (
+                  <div className="col-span-2">
+                    <div className="px-4 py-2 bg-surface-600 rounded-lg text-sm text-surface-300">
+                      ☑️ ทำหรือไม่ทำ — บันทึกผลลัพธ์เป็น Yes/No ในแต่ละวัน
+                    </div>
+                  </div>
+                )}
               </div>
-              <Input label="เป้าหมาย" type="number" min="0" value={formData.targetValue} onChange={e => setFormData({ ...formData, targetValue: e.target.value })} placeholder="12000" />
-              <Input label="หน่วย" value={formData.challengeUnit} onChange={e => setFormData({ ...formData, challengeUnit: e.target.value })} placeholder="บาท / วัน / ครั้ง" />
               <Input
                 label="ความคืบหน้า (%)"
                 type="number"
@@ -461,21 +655,15 @@ export function RecordForm() {
                 value={formData.progress}
                 onChange={(e) => setFormData({ ...formData, progress: e.target.value })}
               />
-              <Input
-                label="เดดไลน์"
-                type="datetime-local"
-                value={formData.deadline}
-                onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-              />
+              <div className="w-full bg-surface-600 rounded-full h-2">
+                <div 
+                  className="bg-primary-500 h-2 rounded-full transition-all"
+                  style={{ width: `${Math.min(100, parseInt(formData.progress) || 0)}%` }}
+                />
+              </div>
             </div>
-            <div className="w-full bg-surface-600 rounded-full h-2">
-              <div 
-                className="bg-primary-500 h-2 rounded-full transition-all"
-                style={{ width: `${Math.min(100, parseInt(formData.progress) || 0)}%` }}
-              />
-            </div>
-          </div>
-        )}
+          )
+        })()}
         
         {/* Reminder Module */}
         {hasModule('reminder') && (

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
 import { useKeyboardShortcuts } from './core/hooks/useKeyboardShortcuts'
+import { setupCommandBarShortcuts } from './core/store/commandStore'
 import { AppShell } from './components/layout/AppShell'
 import { RecordForm } from './components/records/RecordForm'
 import { HomePage } from './pages/HomePage'
@@ -9,7 +10,13 @@ import { FinancePage } from './pages/FinancePage'
 import { NotesPage } from './pages/NotesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProjectWizardPage } from './pages/ProjectWizardPage'
+import { PersonalAccountsPage } from './pages/PersonalAccountsPage'
+import { LineBotPage } from './pages/LineBotPage'
 import { KanbanBoard } from './components/projects/KanbanBoard'
+import { TodoListPage } from './pages/TodoListPage'
+import { LineSimulatorPage } from './pages/LineSimulatorPage'
+import { OnboardingPage } from './pages/OnboardingPage'
+import { DataManagerPage } from './pages/DataManagerPage'
 import { useUIStore } from './core/store/uiStore'
 import { useRecordStore } from './core/store/recordStore'
 import { useAccountBookStore } from './core/store/accountBookStore'
@@ -33,6 +40,10 @@ function App() {
   
   // Register global keyboard shortcuts
   useKeyboardShortcuts()
+  useEffect(() => {
+    const cleanup = setupCommandBarShortcuts()
+    return cleanup
+  }, [])
   const { setRecords, setLoading } = useRecordStore()
   const { setAccountBooks } = useAccountBookStore()
   const { setEntries } = useChallengeStore()
@@ -74,6 +85,8 @@ function App() {
   // Render active page
   const renderPage = () => {
     switch (activePage) {
+      case 'onboarding':
+        return <OnboardingPage />
       case 'home':
         return <HomePage />
       case 'calendar':
@@ -84,12 +97,20 @@ function App() {
         return <ProjectWizardPage />
       case 'kanban':
         return <KanbanBoard />
-      case 'documents':
-        return <ProjectsPage />
+      case 'todos':
+        return <TodoListPage />
       case 'finance':
         return <FinancePage />
       case 'notes':
         return <NotesPage />
+      case 'accounts':
+        return <PersonalAccountsPage />
+      case 'linebot':
+        return <LineBotPage />
+      case 'line-sim':
+        return <LineSimulatorPage />
+      case 'data-manager':
+        return <DataManagerPage />
       case 'settings':
         return <SettingsPage />
       default:

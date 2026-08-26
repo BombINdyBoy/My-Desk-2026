@@ -63,7 +63,7 @@ const providers: Array<{
 ]
 
 export function LoginPage() {
-  const { loginWithProvider, isLoading, error } = useAuthStore()
+  const { loginWithProvider, loginOffline, isLoading, error } = useAuthStore()
   const [hoveredProvider, setHoveredProvider] = useState<SocialProvider | null>(null)
 
   const handleLogin = async (provider: SocialProvider) => {
@@ -136,7 +136,7 @@ export function LoginPage() {
 
           {/* Offline Mode */}
           <button
-            onClick={() => handleLogin('google')}
+            onClick={() => loginOffline()}
             disabled={isLoading}
             className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl
                        bg-surface-700 hover:bg-surface-600 text-surface-300 hover:text-white
