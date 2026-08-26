@@ -9,7 +9,7 @@ import { useUserStore } from '../../core/store/userStore'
 import { useCustomCategoryStore } from '../../core/store/customCategoryStore'
 import { useAuthStore } from '../../core/store/authStore'
 import { useBankAccountStore, getBankAccountTypeLabel, getBankAccountTypeIcon } from '../../core/store/bankAccountStore'
-import { Record, RecordCategory, ChallengeType } from '../../core/types/record'
+import { Record, RecordCategory, ChallengeType, RecordSubType } from '../../core/types/record'
 import { BankAccountType } from '../../core/types/bankAccount'
 import { toLocalDateTimeInput, dateKey } from '../../core/utils/date'
 
@@ -64,6 +64,7 @@ interface FormData {
   challengeUnit: string
   targetValue: string
   targetValueMin: string
+  goalSubType: RecordSubType
 }
 
 const defaultFormData: FormData = {
@@ -95,7 +96,8 @@ const defaultFormData: FormData = {
   challengeType: 'currency',
   challengeUnit: 'บาท',
   targetValue: '',
-  targetValueMin: ''
+  targetValueMin: '',
+  goalSubType: undefined
 }
 
 function dateKeysBetween(start: Date, end: Date): string[] {
@@ -158,7 +160,8 @@ export function RecordForm() {
         challengeType: editingRecord.challengeType || 'currency',
         challengeUnit: editingRecord.challengeUnit || 'บาท',
         targetValue: editingRecord.targetValue?.toString() || '',
-        targetValueMin: editingRecord.targetValueMin?.toString() || ''
+        targetValueMin: editingRecord.targetValueMin?.toString() || '',
+        goalSubType: editingRecord.recordSubType || undefined
       })
       setEnabledModules(editingRecord.modules?.length ? editingRecord.modules : [editingRecord.category])
     } else {
@@ -255,6 +258,8 @@ export function RecordForm() {
     }
     
     if (enabledModules.includes('goal')) {
+      recordData.recordType = 'goal'
+      recordData.recordSubType = formData.goalSubType
       recordData.progress = parseInt(formData.progress)
       recordData.challengeType = formData.challengeType
       recordData.challengeAggregation = formData.challengeType === 'boolean' ? 'count' : 'sum'
@@ -561,11 +566,42 @@ export function RecordForm() {
         )}
         
         {/* Goal Module */}
-        {hasModule('goal') && (() => {           const hasFinance = hasModule('finance')
-           const isDayType = formData.challengeType === 'day'
-           const isCurrency = hasFinance
+        {hasModule('goal') && (() => {
+          const hasFinance = hasModule('finance')
+          const isDayType = formData.challengeType === 'day'
+          const isCurrency = hasFinance
           const maxDays = formData.activeDates.length || 1
-          
+
+          if (!formData.goalSubType) {
+            return (
+              <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
+                <h3 className="font-medium text-white flex items-center gap-2">
+                  <Target size={18} /> เลือกประเภทเป้าหมาย
+                </h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, goalSubType: 'financial_goal', challengeType: 'currency', challengeUnit: 'บาท' })}
+                    className="flex flex-col items-center gap-2 p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all"
+                  >
+                    <span className="text-2xl">💰</span>
+                    <span className="text-sm font-medium text-white">เป้าหมายการเงิน</span>
+                    <span className="text-[10px] text-surface-400">เก็บเงิน ตั้ง금 savings</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, goalSubType: 'activity_goal', challengeType: 'number', challengeUnit: 'ครั้ง' })}
+                    className="flex flex-col items-center gap-2 p-4 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all"
+                  >
+                    <span className="text-2xl">🏃</span>
+                    <span className="text-sm font-medium text-white">เป้าหมายกิจกรรม</span>
+                    <span className="text-[10px] text-surface-400">ออกกำลัง ลดน้ำหนัก ท่องเที่ยว</span>
+                  </button>
+                </div>
+              </div>
+            )
+          }
+
           return (
             <div className="p-4 bg-surface-700/50 rounded-xl space-y-4">
               <h3 className="font-medium text-white flex items-center gap-2">

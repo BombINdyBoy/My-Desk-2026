@@ -3,8 +3,6 @@ import { mkdirSync, readdirSync, rmSync, statSync } from 'fs'
 import { readFile, writeFile } from 'fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import Database from 'better-sqlite3'
-import { v4 as uuidv4 } from 'uuid'
 
 // Polyfill __dirname for ESM builds (Electron 31+ uses ESM in main process)
 const __filename = fileURLToPath(import.meta.url)
@@ -12,7 +10,9 @@ const __dirname = path.dirname(__filename)
 
 const isDev = process.env.NODE_ENV === 'development' || process.env.VITE_DEV_SERVER_URL
 let mainWindow: BrowserWindow | null = null
-let db: Database.Database | null = null
+let uuidv4: (options?: any) => string
+let SQL: any = null
+let db: any = null
 let reminderTimer: ReturnType<typeof setInterval> | null = null
 
 const BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -49,16 +49,23 @@ function pruneOldBackups() {
   }
 }
 
+async function saveDatabase() {
+  if (!db) return
+  const dbPath = path.join(app.getPath('userData'), 'mydesk.db')
+  const data = db.export()
+  await writeFile(dbPath, Buffer.from(data))
+}
+
 async function createDatabaseBackup() {
   if (!db) return
 
   const backupDirectory = getBackupDirectory()
   mkdirSync(backupDirectory, { recursive: true })
 
-  // A SQLite backup is consistent even while the app is writing in WAL mode.
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
   const backupPath = path.join(backupDirectory, `mydesk-${timestamp}.db`)
-  await db.backup(backupPath)
+  const data = db.export()
+  await writeFile(backupPath, Buffer.from(data))
   pruneOldBackups()
   console.info(`Database backup created: ${backupPath}`)
 }
@@ -139,7 +146,7 @@ function startReminderScheduler() {
 }
 
 function getTableColumns(table: DatabaseTable) {
-  return (db!.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map(column => column.name)
+  return (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map(column => column.name)
 }
 
 function csvValue(value: unknown) {
@@ -186,7 +193,7 @@ async function exportDatabaseJson() {
   })
   if (canceled || !filePath) return { canceled: true }
 
-  const data = Object.fromEntries(DATABASE_TABLES.map(table => [table, db!.prepare(`SELECT * FROM ${table}`).all()]))
+  const data = Object.fromEntries(DATABASE_TABLES.map(table => [table, db.prepare(`SELECT * FROM ${table}`).all()]))
   await writeFile(filePath, JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), data }, null, 2), 'utf8')
   return { canceled: false, filePath }
 }
@@ -200,7 +207,7 @@ async function exportRecordsCsv() {
   if (canceled || !filePath) return { canceled: true }
 
   const columns = getTableColumns('records')
-  const records = db!.prepare('SELECT * FROM records ORDER BY createdAt DESC').all() as Array<Record<string, unknown>>
+  const records = db.prepare('SELECT * FROM records ORDER BY createdAt DESC').all() as Array<Record<string, unknown>>
   const csv = [columns, ...records.map(record => columns.map(column => record[column]))]
     .map(row => row.map(csvValue).join(','))
     .join('\n')
@@ -213,13 +220,13 @@ function replaceDatabaseData(data: Record<DatabaseTable, Array<Record<string, un
     if (!Array.isArray(data[table])) throw new Error(`Invalid ${table} data`)
   }
 
-  const replaceAll = db!.transaction(() => {
+  const replaceAll = db.transaction(() => {
     for (const table of ['challenge_entries', 'records', 'account_books', 'custom_categories', 'settings'] as DatabaseTable[]) {
-      db!.prepare(`DELETE FROM ${table}`).run()
+      db.prepare(`DELETE FROM ${table}`).run()
     }
     for (const table of DATABASE_TABLES) {
       const columns = getTableColumns(table)
-      const insert = db!.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
+      const insert = db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
       for (const row of data[table]) insert.run(...columns.map(column => row[column] ?? null))
     }
   })
@@ -233,9 +240,9 @@ function importRecordsCsv(content: string) {
     if (!columns.includes(required)) throw new Error(`CSV is missing required column: ${required}`)
   }
   const updateColumns = columns.filter(column => column !== 'id')
-  const statement = db!.prepare(`INSERT INTO records (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})
+  const statement = db.prepare(`INSERT INTO records (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})
     ON CONFLICT(id) DO UPDATE SET ${updateColumns.map(column => `${column} = excluded.${column}`).join(', ')}`)
-  const importAll = db!.transaction(() => {
+  const importAll = db.transaction(() => {
     for (const row of rows) {
       const values = columns.map(column => {
         const value = row[header.indexOf(column)] ?? ''
@@ -274,13 +281,23 @@ async function importDatabaseData() {
 }
 
 // Initialize SQLite database
-function initDatabase() {
+async function initDatabase() {
   const userDataPath = app.getPath('userData')
   const dbPath = path.join(userDataPath, 'mydesk.db')
-  db = new Database(dbPath)
   
-  // Enable WAL mode for better performance
-  db.pragma('journal_mode = WAL')
+  const sqljs = await import('sql.js')
+  SQL = sqljs.default || sqljs
+  
+  const uuidModule = await import('uuid')
+  uuidv4 = uuidModule.v4
+  
+  // Load existing database or create new one
+  try {
+    const data = await readFile(dbPath)
+    db = new SQL.Database(new Uint8Array(data))
+  } catch {
+    db = new SQL.Database()
+  }
   
   // Create tables
   db.exec(`
@@ -400,17 +417,17 @@ function setupIPC() {
   }
 
   ipcMain.handle('records:getAll', () => {
-    return (db!.prepare('SELECT * FROM records ORDER BY createdAt DESC').all() as any[]).map(decodeRecord)
+    return (db.prepare('SELECT * FROM records ORDER BY createdAt DESC').all() as any[]).map(decodeRecord)
   })
 
   ipcMain.handle('records:getById', (_, id: string) => {
-    const record = db!.prepare('SELECT * FROM records WHERE id = ?').get(id) as any
+    const record = db.prepare('SELECT * FROM records WHERE id = ?').get(id) as any
     return record ? decodeRecord(record) : record
   })
 
-  ipcMain.handle('records:create', (_, record: any) => {
+  ipcMain.handle('records:create', async (_, record: any) => {
     const encoded = encodeRecord(record)
-    const stmt = db!.prepare(`
+    const stmt = db.prepare(`
       INSERT INTO records (id, title, description, category, owner, createdBy, color, icon, 
         startDate, endDate, allDay, timezone, amount, financeType, accountBookId, 
         progress, milestones, deadline, reminderTime, repeat, notification, content, tags,
@@ -429,30 +446,34 @@ function setupIPC() {
       encoded.challengeAggregation, encoded.targetValue, encoded.challengeUnit,
       encoded.participantIds, encoded.activeDates, encoded.customCategoryId
     )
+    await saveDatabase()
     return record
   })
 
-  ipcMain.handle('records:update', (_, id: string, updates: any) => {
+  ipcMain.handle('records:update', async (_, id: string, updates: any) => {
     const encoded = encodeRecord(updates)
     const fields = Object.keys(encoded).map(k => `${k} = ?`).join(', ')
     const values = Object.values(encoded)
-    db!.prepare(`UPDATE records SET ${fields} WHERE id = ?`).run(...values, id)
-    return decodeRecord(db!.prepare('SELECT * FROM records WHERE id = ?').get(id) as any)
+    db.prepare(`UPDATE records SET ${fields} WHERE id = ?`).run(...values, id)
+    await saveDatabase()
+    return decodeRecord(db.prepare('SELECT * FROM records WHERE id = ?').get(id) as any)
   })
 
-  ipcMain.handle('records:delete', (_, id: string) => {
-    db!.prepare('DELETE FROM records WHERE id = ?').run(id)
+  ipcMain.handle('records:delete', async (_, id: string) => {
+    db.prepare('DELETE FROM records WHERE id = ?').run(id)
+    await saveDatabase()
     return { success: true }
   })
 
-  ipcMain.handle('records:deleteMultiple', (_, ids: string[]) => {
+  ipcMain.handle('records:deleteMultiple', async (_, ids: string[]) => {
     const placeholders = ids.map(() => '?').join(',')
-    db!.prepare(`DELETE FROM records WHERE id IN (${placeholders})`).run(...ids)
+    db.prepare(`DELETE FROM records WHERE id IN (${placeholders})`).run(...ids)
+    await saveDatabase()
     return { success: true }
   })
 
   ipcMain.handle('records:getByDateRange', (_, startDate: string, endDate: string) => {
-    return db!.prepare(`
+    return db.prepare(`
       SELECT * FROM records 
       WHERE startDate <= ? AND endDate >= ?
       ORDER BY startDate
@@ -461,37 +482,40 @@ function setupIPC() {
 
   // Account Books CRUD
   ipcMain.handle('accountBooks:getAll', () => {
-    return db!.prepare('SELECT * FROM account_books ORDER BY createdAt DESC').all()
+    return db.prepare('SELECT * FROM account_books ORDER BY createdAt DESC').all()
   })
 
-  ipcMain.handle('accountBooks:create', (_, book: any) => {
-    db!.prepare(`
+  ipcMain.handle('accountBooks:create', async (_, book: any) => {
+    db.prepare(`
       INSERT INTO account_books (id, name, type, targetAmount, targetDate, color, icon, createdAt, updatedAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(book.id, book.name, book.type, book.targetAmount, book.targetDate, 
       book.color, book.icon, book.createdAt, book.updatedAt)
+    await saveDatabase()
     return book
   })
 
-  ipcMain.handle('accountBooks:update', (_, id: string, updates: any) => {
+  ipcMain.handle('accountBooks:update', async (_, id: string, updates: any) => {
     const fields = Object.keys(updates).map(k => `${k} = ?`).join(', ')
     const values = Object.values(updates)
-    db!.prepare(`UPDATE account_books SET ${fields} WHERE id = ?`).run(...values, id)
-    return db!.prepare('SELECT * FROM account_books WHERE id = ?').get(id)
+    db.prepare(`UPDATE account_books SET ${fields} WHERE id = ?`).run(...values, id)
+    await saveDatabase()
+    return db.prepare('SELECT * FROM account_books WHERE id = ?').get(id)
   })
 
-  ipcMain.handle('accountBooks:delete', (_, id: string) => {
-    db!.prepare('DELETE FROM account_books WHERE id = ?').run(id)
+  ipcMain.handle('accountBooks:delete', async (_, id: string) => {
+    db.prepare('DELETE FROM account_books WHERE id = ?').run(id)
+    await saveDatabase()
     return { success: true }
   })
 
   // Challenge entries: one aggregate row per event/user/day.
-  ipcMain.handle('challengeEntries:getAll', () => db!.prepare('SELECT * FROM challenge_entries ORDER BY entryDate DESC').all())
+  ipcMain.handle('challengeEntries:getAll', () => db.prepare('SELECT * FROM challenge_entries ORDER BY entryDate DESC').all())
   ipcMain.handle('challengeEntries:getByEvent', (_, eventId: string) =>
-    db!.prepare('SELECT * FROM challenge_entries WHERE eventId = ? ORDER BY entryDate, userId').all(eventId)
+    db.prepare('SELECT * FROM challenge_entries WHERE eventId = ? ORDER BY entryDate, userId').all(eventId)
   )
-  ipcMain.handle('challengeEntries:upsert', (_, entry: any) => {
-    db!.prepare(`
+  ipcMain.handle('challengeEntries:upsert', async (_, entry: any) => {
+    db.prepare(`
       INSERT INTO challenge_entries
         (id, eventId, userId, entryDate, numericValue, booleanValue, note, createdAt, updatedAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -503,46 +527,56 @@ function setupIPC() {
     `).run(entry.id, entry.eventId, entry.userId, entry.entryDate, entry.numericValue,
       entry.booleanValue === undefined ? null : entry.booleanValue ? 1 : 0,
       entry.note, entry.createdAt, entry.updatedAt)
-    return db!.prepare('SELECT * FROM challenge_entries WHERE eventId = ? AND userId = ? AND entryDate = ?')
+    await saveDatabase()
+    return db.prepare('SELECT * FROM challenge_entries WHERE eventId = ? AND userId = ? AND entryDate = ?')
       .get(entry.eventId, entry.userId, entry.entryDate)
   })
-  ipcMain.handle('challengeEntries:delete', (_, id: string) => {
-    db!.prepare('DELETE FROM challenge_entries WHERE id = ?').run(id)
+  ipcMain.handle('challengeEntries:delete', async (_, id: string) => {
+    db.prepare('DELETE FROM challenge_entries WHERE id = ?').run(id)
+    await saveDatabase()
     return { success: true }
   })
 
   // Custom categories
-  ipcMain.handle('customCategories:getAll', () => db!.prepare('SELECT * FROM custom_categories ORDER BY createdAt DESC').all())
-  ipcMain.handle('customCategories:create', (_, category: any) => {
-    db!.prepare(`INSERT INTO custom_categories (id, name, icon, color, createdBy, createdAt, updatedAt)
+  ipcMain.handle('customCategories:getAll', () => db.prepare('SELECT * FROM custom_categories ORDER BY createdAt DESC').all())
+  ipcMain.handle('customCategories:create', async (_, category: any) => {
+    db.prepare(`INSERT INTO custom_categories (id, name, icon, color, createdBy, createdAt, updatedAt)
       VALUES (?, ?, ?, ?, ?, ?, ?)`).run(category.id, category.name, category.icon, category.color,
       category.createdBy, category.createdAt, category.updatedAt)
+    await saveDatabase()
     return category
   })
-  ipcMain.handle('customCategories:update', (_, id: string, updates: any) => {
+  ipcMain.handle('customCategories:update', async (_, id: string, updates: any) => {
     const fields = Object.keys(updates).map(k => `${k} = ?`).join(', ')
-    db!.prepare(`UPDATE custom_categories SET ${fields} WHERE id = ?`).run(...Object.values(updates), id)
-    return db!.prepare('SELECT * FROM custom_categories WHERE id = ?').get(id)
+    db.prepare(`UPDATE custom_categories SET ${fields} WHERE id = ?`).run(...Object.values(updates), id)
+    await saveDatabase()
+    return db.prepare('SELECT * FROM custom_categories WHERE id = ?').get(id)
   })
-  ipcMain.handle('customCategories:delete', (_, id: string) => {
-    db!.prepare('DELETE FROM custom_categories WHERE id = ?').run(id)
+  ipcMain.handle('customCategories:delete', async (_, id: string) => {
+    db.prepare('DELETE FROM custom_categories WHERE id = ?').run(id)
+    await saveDatabase()
     return { success: true }
   })
 
   // Settings
   ipcMain.handle('settings:get', (_, key: string) => {
-    const row = db!.prepare('SELECT value FROM settings WHERE key = ?').get(key) as any
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as any
     return row?.value
   })
 
-  ipcMain.handle('settings:set', (_, key: string, value: string) => {
-    db!.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value)
+  ipcMain.handle('settings:set', async (_, key: string, value: string) => {
+    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value)
+    await saveDatabase()
   })
 
   // Data portability
   ipcMain.handle('data:exportJson', () => exportDatabaseJson())
   ipcMain.handle('data:exportRecordsCsv', () => exportRecordsCsv())
-  ipcMain.handle('data:import', () => importDatabaseData())
+  ipcMain.handle('data:import', async () => {
+    const result = await importDatabaseData()
+    await saveDatabase()
+    return result
+  })
 
   // iCal export/import
   ipcMain.handle('data:exportICal', async () => {
@@ -552,7 +586,7 @@ function setupIPC() {
       filters: [{ name: 'iCalendar', extensions: ['ics'] }],
     })
     if (canceled || !filePath) return { canceled: true }
-    const records = db!.prepare("SELECT * FROM records WHERE category = 'event' AND startDate IS NOT NULL").all()
+    const records = db.prepare("SELECT * FROM records WHERE category = 'event' AND startDate IS NOT NULL").all()
     return { canceled: false, filePath, records }
   })
 
@@ -655,12 +689,14 @@ function setupIPC() {
         width: 600,
         height: 700,
         show: true,
+        resizable: true,
+        minimizable: true,
         webPreferences: {
           nodeIntegration: false,
           contextIsolation: true
         },
         parent: mainWindow || undefined,
-        modal: true,
+        modal: false,
         title: `เข้าสู่ระบบด้วย ${provider.charAt(0).toUpperCase() + provider.slice(1)}`
       })
       

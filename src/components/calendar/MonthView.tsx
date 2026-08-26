@@ -596,6 +596,7 @@ export function MonthView() {
     setActionModalOpen(false)
     if (!actionModalDate) return
     const dateStr = dateKey(actionModalDate)
+    setSelectedDate(actionModalDate)
 
     switch (action) {
       case 'achieve':
