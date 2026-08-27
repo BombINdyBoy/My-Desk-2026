@@ -260,6 +260,14 @@ export function RecordForm() {
       setFormError('กรุณากรอกชื่อรายการก่อนกดสร้างรายการ')
       return
     }
+    if (enabledModules.includes('event')) {
+      const startDate = new Date(formData.startDate)
+      const endDate = new Date(formData.endDate)
+      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+        setFormError('กรุณาระบุวันที่เริ่มและวันที่สิ้นสุดให้ถูกต้อง')
+        return
+      }
+    }
     if (isSubmitting) return
     setIsSubmitting(true)
     setFormError('')
@@ -412,7 +420,6 @@ export function RecordForm() {
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="กรอกชื่อรายการ..."
-              required
             />
           </div>
           
