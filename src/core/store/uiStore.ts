@@ -176,6 +176,7 @@ export const useUIStore = create<UIState>((set, get) => {
       selectedCategories: [],
       selectedCustomCategories: [],
       selectedUsers: [],
+      selectedFinanceTypes: [],
       dateStart: '',
       dateEnd: '',
       showFinanceOnly: false,
@@ -295,7 +296,7 @@ export const useUIStore = create<UIState>((set, get) => {
     setSelectedCalendarDates: (dates) => set({ selectedCalendarDates: dates }),
     setSelectedFilters: (updates) => set(state => ({ selectedFilters: { ...state.selectedFilters, ...updates } })),
     resetFilters: () => set({ selectedFilters: {
-      searchQuery: '', selectedCategories: [], selectedCustomCategories: [], selectedUsers: [],
+      searchQuery: '', selectedCategories: [], selectedCustomCategories: [], selectedUsers: [], selectedFinanceTypes: [],
       dateStart: '', dateEnd: '', showFinanceOnly: false, showHolidayOverlaps: false, showAppointmentOverlaps: false,
     } }),
     

@@ -162,6 +162,8 @@ export function RecordForm() {
   const [selectedPreset, setSelectedPreset] = useState<FunctionPresetId>('event')
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryIcon, setNewCategoryIcon] = useState('🏕️')
+  const [formError, setFormError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   
   const editingRecord = editingRecordId ? records.find(r => r.id === editingRecordId) : null
   
@@ -236,17 +238,35 @@ export function RecordForm() {
 
   const handleCreateCategory = async () => {
     const name = newCategoryName.trim()
-    if (!name) return
-    const category = await addCategory({ name, icon: newCategoryIcon || '🏷️', color: '#00b894', createdBy: user?.profileId || 'user1' })
-    setFormData(current => ({ ...current, customCategoryId: category.id }))
-    setNewCategoryName('')
+    if (!name) {
+      setFormError('กรุณาพิมพ์ชื่อประเภทใหม่ก่อนกดเพิ่ม')
+      return
+    }
+
+    try {
+      const category = await addCategory({ name, icon: newCategoryIcon || '🏷️', color: '#00b894', createdBy: user?.profileId || 'user1' })
+      setFormData(current => ({ ...current, customCategoryId: category.id }))
+      setNewCategoryName('')
+      setFormError('')
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'ไม่สามารถเพิ่มประเภทได้')
+    }
   }
   
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const title = formData.title.trim()
+    if (!title) {
+      setFormError('กรุณากรอกชื่อรายการก่อนกดสร้างรายการ')
+      return
+    }
+    if (isSubmitting) return
+    setIsSubmitting(true)
+    setFormError('')
     
-    const recordData: Partial<Record> = {
-      title: formData.title,
+    try {
+      const recordData: Partial<Record> = {
+      title,
       description: formData.description,
       category: formData.category,
       modules: enabledModules,
@@ -327,15 +347,20 @@ export function RecordForm() {
       recordData.content = formData.content
     }
     
-    if (editingRecordId) {
-      await updateRecord(editingRecordId, recordData)
-    } else {
-      await addRecord(recordData as any)
-    }
+      if (editingRecordId) {
+        await updateRecord(editingRecordId, recordData)
+      } else {
+        await addRecord(recordData as any)
+      }
     
-    setSelectedDateRange(null)
-    setSelectedCalendarDates([])
-    closeRecordForm()
+      setSelectedDateRange(null)
+      setSelectedCalendarDates([])
+      closeRecordForm()
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'ไม่สามารถบันทึกรายการได้')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
   
   const hasModule = (category: RecordCategory) => enabledModules.includes(category)
@@ -439,6 +464,7 @@ export function RecordForm() {
             <input value={newCategoryName} onChange={e => setNewCategoryName(e.target.value)} placeholder="ประเภทใหม่" className="input w-32" />
             <Button type="button" variant="secondary" onClick={handleCreateCategory} disabled={!newCategoryName.trim()}>เพิ่ม</Button>
           </div>
+          {formError && <p className="text-xs text-danger mt-2" role="alert">{formError}</p>}
         </div>
         
         {/* Calendar Module */}
@@ -840,7 +866,7 @@ export function RecordForm() {
             ยกเลิก
           </Button>
           <Button type="submit">
-            {editingRecordId ? 'บันทึกการแก้ไข' : 'สร้างรายการ'}
+            {isSubmitting ? 'กำลังบันทึก...' : editingRecordId ? 'บันทึกการแก้ไข' : 'สร้างรายการ'}
           </Button>
         </div>
       </form>

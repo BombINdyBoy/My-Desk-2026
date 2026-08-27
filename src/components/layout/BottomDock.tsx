@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react'
 import {
   Plus, Calendar, FileText, Wallet, Target, Bell,
   MoreHorizontal, Globe, Calculator, Home, FolderKanban, StickyNote, Settings,
-  List, Grid3x3, Eye, EyeOff, Monitor, Landmark, Bot, MessageCircle, Database, Printer,
+  List, Grid3x3, Eye, EyeOff, Monitor, Landmark, Bot, MessageCircle, Database, Printer, Sun, Moon,
   Command
 } from 'lucide-react'
 import { useUIStore } from '../../core/store/uiStore'
@@ -28,7 +28,7 @@ export function BottomDock() {
   const {
     activePage, setActivePage, openRecordForm,
     bottomDockMode, setBottomDockMode,
-    calendarView, setCalendarView, selectedDate, weekStartDay,
+    calendarView, setCalendarView, selectedDate, weekStartDay, theme, setTheme,
     dockOrder, moveDockItem
   } = useUIStore()
   const { records } = useRecordStore()
@@ -88,11 +88,7 @@ export function BottomDock() {
   const getContextActions = (): DockItem[] => {
     switch (activePage) {
       case 'calendar':
-        // Calendar page shows view mode toggles instead
         return [
-          { id: 'view-month', icon: <Grid3x3 size={iconSize} />, label: 'เดือน', action: () => setCalendarView('month') },
-          { id: 'view-week', icon: <List size={iconSize} />, label: 'สัปดาห์', action: () => setCalendarView('week') },
-          { id: 'view-day', icon: <FileText size={iconSize} />, label: 'วัน', action: () => setCalendarView('day') },
           { id: 'print-calendar', icon: <Printer size={iconSize} />, label: 'พิมพ์ปฏิทิน', action: () => openPrintWindow(generateCalendarPrintHtml(records, selectedDate, weekStartDay)) },
         ]
       case 'finance':
@@ -106,7 +102,6 @@ export function BottomDock() {
         ]
       default:
         return [
-          { id: 'add-record', icon: <Plus size={iconSize} />, label: 'สร้างรายการ', action: () => openRecordForm() },
           { id: 'add-note', icon: <FileText size={iconSize} />, label: 'เพิ่มบันทึก', action: () => openRecordForm('note') },
         ]
     }
@@ -303,6 +298,16 @@ export function BottomDock() {
 
           {/* Divider */}
           <div className="w-px h-4 bg-surface-700 mx-0.5" />
+
+          {/* Theme toggle beside settings */}
+          <button
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className="p-1.5 rounded-lg hover:bg-surface-700/80 text-surface-400 hover:text-white transition-all duration-200"
+            title={theme === 'dark' ? 'โทนสว่าง' : 'โทนมืด'}
+            aria-label={theme === 'dark' ? 'เปลี่ยนเป็นโทนสว่าง' : 'เปลี่ยนเป็นโทนมืด'}
+          >
+            {theme === 'dark' ? <Sun size={iconSize} /> : <Moon size={iconSize} />}
+          </button>
 
           {/* Dock visibility toggle */}
           <div className="relative">

@@ -106,6 +106,7 @@ export function filterRecords(records: Record[], filters: RecordFilters, profile
       const owners = record.participantIds?.length ? record.participantIds : record.owner ? [record.owner] : []
       if (owners.length && !owners.some(id => filters.selectedUsers.includes(id))) return false
     }
+    if (filters.selectedFinanceTypes.length && (!record.financeType || !filters.selectedFinanceTypes.includes(record.financeType))) return false
     if (filters.searchQuery && !`${record.title} ${record.description || ''} ${record.content || ''}`.toLowerCase().includes(filters.searchQuery.toLowerCase())) return false
     if (filters.selectedCategories.length && !recordModules(record).some(module => filters.selectedCategories.includes(module))) return false
     if (filters.selectedCustomCategories.length && !filters.selectedCustomCategories.includes(record.customCategoryId || '')) return false

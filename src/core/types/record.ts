@@ -86,6 +86,7 @@ export interface RecordFilters {
   selectedCategories: string[]
   selectedCustomCategories: string[]
   selectedUsers: string[]
+  selectedFinanceTypes: FinanceType[]
   dateStart: string
   dateEnd: string
   showFinanceOnly: boolean

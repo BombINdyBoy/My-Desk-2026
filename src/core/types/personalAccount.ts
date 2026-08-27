@@ -71,6 +71,8 @@ export interface SubAccount {
   // Bank/Financial institution info
   bankId?: string           // Thai bank ID for logo
   bankName?: string
+  remark?: string
+  onlineUrl?: string
   accountName?: string
   accountNumber?: string
   swiftCode?: string        // for foreign currency

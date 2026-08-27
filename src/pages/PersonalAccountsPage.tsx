@@ -4,6 +4,7 @@ import {
   ArrowRightLeft, Trash2, Edit3, ChevronRight, ChevronDown, Search,
   TrendingUp, TrendingDown, PieChart as PieChartIcon, BarChart3, Clock,
   User, Calendar, Eye, EyeOff, X
+  , Copy, ExternalLink, QrCode
 } from 'lucide-react'
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -13,6 +14,7 @@ import { usePersonalAccountStore } from '../core/store/personalAccountStore'
 import { useAuthStore } from '../core/store/authStore'
 import { PersonalAccount, SubAccount, Transaction, FamilyMember, AccountMember, AccountRole, AccountCategory, SubAccountType, CATEGORY_LABELS, SUB_TYPE_LABELS, USAGE_LABELS, ROLE_LABELS, CURRENCIES, CRYPTOS } from '../core/types/personalAccount'
 import { THAI_BANKS, getBankById } from '../core/data/thaiBanks'
+import { AccountQrModal } from '../components/finance/AccountQrModal'
 
 // Colors for charts
 const COLORS = ['#8b5cf6', '#ec4899', '#06b6d4', '#f59e0b', '#10b981', '#f97316']
@@ -66,10 +68,11 @@ export function PersonalAccountsPage() {
   const [showMemberModal, setShowMemberModal] = useState(false)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
   const [selectedSubForPerms, setSelectedSubForPerms] = useState<SubAccount | null>(null)
+  const [qrAccount, setQrAccount] = useState<SubAccount | null>(null)
 
   // Form states
   const [accountForm, setAccountForm] = useState({ name: '', category: 'personal' as AccountCategory, ownerId: user?.id || '', color: '#8b5cf6', members: [] as FamilyMember[], targetAmount: 0, startDate: '', endDate: '', goalDescription: '' })
-  const [subAccountForm, setSubAccountForm] = useState({ name: '', type: 'bank' as SubAccountType, bankId: '', bankName: '', accountName: '', accountNumber: '', creditLimit: 0, color: '#8b5cf6', accountUsage: 'personal' as SubAccount['accountUsage'], accountPurpose: '', members: [] as AccountMember[], currency: 'USD', exchangeRate: 0, cryptoSymbol: 'BTC', walletAddress: '', interestRate: 0 })
+  const [subAccountForm, setSubAccountForm] = useState({ name: '', type: 'bank' as SubAccountType, bankId: '', bankName: '', onlineUrl: '', remark: '', accountName: '', accountNumber: '', creditLimit: 0, color: '#8b5cf6', accountUsage: 'personal' as SubAccount['accountUsage'], accountPurpose: '', members: [] as AccountMember[], currency: 'USD', exchangeRate: 0, cryptoSymbol: 'BTC', walletAddress: '', interestRate: 0 })
   const [memberForm, setMemberForm] = useState({ name: '', relationship: '', color: '#8b5cf6' })
   const [transactionForm, setTransactionForm] = useState({ type: 'income' as Transaction['type'], amount: 0, description: '', category: '', subAccountId: '' })
   const [transferForm, setTransferForm] = useState({ fromSubAccountId: '', toSubAccountId: '', amount: 0, description: '' })
@@ -158,12 +161,14 @@ export function PersonalAccountsPage() {
 
   const handleAddSubAccount = async () => {
     if (!subAccountForm.name.trim() || !selectedAccountId) return
-    await addSubAccount({
+    const data = {
       personalAccountId: selectedAccountId,
       name: subAccountForm.name,
       type: subAccountForm.type,
       bankId: subAccountForm.bankId || undefined,
       bankName: subAccountForm.bankName || undefined,
+      onlineUrl: subAccountForm.onlineUrl || undefined,
+      remark: subAccountForm.remark || undefined,
       accountName: subAccountForm.accountName || undefined,
       accountNumber: subAccountForm.accountNumber || undefined,
       creditLimit: subAccountForm.creditLimit || undefined,
@@ -177,9 +182,12 @@ export function PersonalAccountsPage() {
       cryptoSymbol: subAccountForm.type === 'crypto' ? subAccountForm.cryptoSymbol : undefined,
       walletAddress: subAccountForm.type === 'crypto' ? subAccountForm.walletAddress || undefined : undefined,
       interestRate: subAccountForm.type === 'bank' ? subAccountForm.interestRate || undefined : undefined,
-    })
+    }
+    if (editingSubAccount) await updateSubAccount(editingSubAccount.id, data)
+    else await addSubAccount(data)
     setShowSubAccountModal(false)
-    setSubAccountForm({ name: '', type: 'bank', bankId: '', bankName: '', accountName: '', accountNumber: '', creditLimit: 0, color: '#8b5cf6', accountUsage: 'personal', accountPurpose: '', members: [], currency: 'USD', exchangeRate: 0, cryptoSymbol: 'BTC', walletAddress: '', interestRate: 0 })
+    setEditingSubAccount(null)
+    setSubAccountForm({ name: '', type: 'bank', bankId: '', bankName: '', onlineUrl: '', remark: '', accountName: '', accountNumber: '', creditLimit: 0, color: '#8b5cf6', accountUsage: 'personal', accountPurpose: '', members: [], currency: 'USD', exchangeRate: 0, cryptoSymbol: 'BTC', walletAddress: '', interestRate: 0 })
   }
 
   const handleAddTransaction = async () => {
@@ -497,7 +505,7 @@ export function PersonalAccountsPage() {
                         )}
                       </div>
                     </div>
-                    <button onClick={() => { setEditingSubAccount(sub); setSubAccountForm({ name: sub.name, type: sub.type, bankId: sub.bankId || '', bankName: sub.bankName || '', accountName: sub.accountName || '', accountNumber: sub.accountNumber || '', creditLimit: sub.creditLimit || 0, color: sub.color || '#8b5cf6', accountUsage: sub.accountUsage || 'personal', accountPurpose: sub.accountPurpose || '', members: sub.members || [], currency: sub.currency || 'USD', exchangeRate: sub.exchangeRate || 0, cryptoSymbol: sub.cryptoSymbol || 'BTC', walletAddress: sub.walletAddress || '', interestRate: sub.interestRate || 0 }); setShowSubAccountModal(true) }} className="p-1 rounded hover:bg-surface-700 text-surface-500 hover:text-white transition-all">
+                    <button onClick={() => { setEditingSubAccount(sub); setSubAccountForm({ name: sub.name, type: sub.type, bankId: sub.bankId || '', bankName: sub.bankName || '', onlineUrl: sub.onlineUrl || '', remark: sub.remark || '', accountName: sub.accountName || '', accountNumber: sub.accountNumber || '', creditLimit: sub.creditLimit || 0, color: sub.color || '#8b5cf6', accountUsage: sub.accountUsage || 'personal', accountPurpose: sub.accountPurpose || '', members: sub.members || [], currency: sub.currency || 'USD', exchangeRate: sub.exchangeRate || 0, cryptoSymbol: sub.cryptoSymbol || 'BTC', walletAddress: sub.walletAddress || '', interestRate: sub.interestRate || 0 }); setShowSubAccountModal(true) }} className="p-1 rounded hover:bg-surface-700 text-surface-500 hover:text-white transition-all">
                       <Edit3 size={10} />
                     </button>
                     <button onClick={() => deleteSubAccount(sub.id)} className="p-1 rounded hover:bg-danger/10 text-surface-500 hover:text-danger transition-all">
@@ -505,11 +513,16 @@ export function PersonalAccountsPage() {
                     </button>
                   </div>
                   {sub.bankName && <div className="text-[10px] text-surface-400 mb-1">🏦 {sub.bankName}</div>}
+                  {sub.remark && <div className="text-[10px] text-surface-400 mb-1">📝 {sub.remark}</div>}
                   {sub.accountPurpose && <div className="text-[10px] text-surface-400 mb-1 italic">{sub.accountPurpose}</div>}
                   {sub.accountNumber && <div className="text-[10px] text-surface-400 mb-1">📋 {sub.accountNumber}</div>}
                   <div className="flex items-center justify-between">
                     <div className="text-sm font-bold text-white">{formatCurrency(sub.balance)}</div>
-                    {sub.members && sub.members.length > 0 && (
+                    <div className="flex items-center gap-1">
+                      {sub.accountNumber && <button onClick={() => navigator.clipboard.writeText(sub.accountNumber || '')} className="p-1 rounded hover:bg-surface-700 text-surface-500 hover:text-white" title="คัดลอกเลขบัญชี"><Copy size={11} /></button>}
+                      <button onClick={() => setQrAccount(sub)} className="p-1 rounded hover:bg-surface-700 text-surface-500 hover:text-white" title="สร้าง QR พร้อมจำนวนเงิน"><QrCode size={11} /></button>
+                      {sub.onlineUrl && <button onClick={() => window.open(sub.onlineUrl, '_blank', 'noopener,noreferrer')} className="p-1 rounded hover:bg-surface-700 text-surface-500 hover:text-white" title="เปิดเว็บไซต์ธนาคาร"><ExternalLink size={11} /></button>}
+                      {sub.members && sub.members.length > 0 && (
                       <button onClick={() => { setSelectedSubForPerms(sub); setShowPermissionModal(true) }} className="flex items-center gap-0.5">
                         <div className="flex -space-x-1">
                           {sub.members.slice(0, 3).map(m => {
@@ -523,7 +536,8 @@ export function PersonalAccountsPage() {
                         </div>
                         {sub.members.length > 3 && <span className="text-[8px] text-surface-500">+{sub.members.length - 3}</span>}
                       </button>
-                    )}
+                      )}
+                    </div>
                   </div>
                   {sub.type === 'credit_card' && sub.creditLimit && sub.creditLimit > 0 && (
                     <div className="mt-1">
@@ -647,6 +661,7 @@ export function PersonalAccountsPage() {
                           ...subAccountForm,
                           bankId: e.target.value,
                           bankName: bank?.name || '',
+                          onlineUrl: bank?.onlineUrl || subAccountForm.onlineUrl,
                         })
                       }}
                       className="w-full px-3 py-2 bg-surface-800 border border-surface-600 rounded-xl text-white text-sm focus:outline-none focus:border-primary-500"
@@ -655,6 +670,7 @@ export function PersonalAccountsPage() {
                       {THAI_BANKS.map(bank => (
                         <option key={bank.id} value={bank.id}>{bank.emoji} {bank.name}</option>
                       ))}
+                      <option value="other">🏛️ สถาบันการเงินอื่นๆ</option>
                     </select>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -669,6 +685,20 @@ export function PersonalAccountsPage() {
                   </div>
                 </>
               )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-surface-400 mb-1 block">ชื่อสถาบันการเงิน/ธนาคาร</label>
+                  <input type="text" value={subAccountForm.bankName} onChange={(e) => setSubAccountForm({ ...subAccountForm, bankName: e.target.value })} className="w-full px-3 py-2 bg-surface-800 border border-surface-600 rounded-xl text-white text-sm focus:outline-none focus:border-primary-500" placeholder="กรณีเลือกอื่นๆ" />
+                </div>
+                <div>
+                  <label className="text-xs text-surface-400 mb-1 block">URL ธนาคาร / แอป</label>
+                  <input type="url" value={subAccountForm.onlineUrl} onChange={(e) => setSubAccountForm({ ...subAccountForm, onlineUrl: e.target.value })} className="w-full px-3 py-2 bg-surface-800 border border-surface-600 rounded-xl text-white text-sm focus:outline-none focus:border-primary-500" placeholder="https://..." />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-surface-400 mb-1 block">Remark / รายละเอียดเพิ่มเติม</label>
+                <textarea value={subAccountForm.remark} onChange={(e) => setSubAccountForm({ ...subAccountForm, remark: e.target.value })} className="w-full px-3 py-2 bg-surface-800 border border-surface-600 rounded-xl text-white text-sm focus:outline-none focus:border-primary-500 resize-none" rows={2} placeholder="เช่น บัญชีหลัก, ใช้รับเงินเดือน, สำรองฉุกเฉิน" />
+              </div>
               {subAccountForm.type === 'credit_card' && (
                 <div>
                   <label className="text-xs text-surface-400 mb-1 block">วงเงินเครดิต</label>
@@ -827,6 +857,8 @@ export function PersonalAccountsPage() {
           </div>
         </div>
       )}
+
+      {qrAccount && <AccountQrModal account={qrAccount} onClose={() => setQrAccount(null)} />}
 
       {/* Transfer Modal */}
       {showTransferModal && (

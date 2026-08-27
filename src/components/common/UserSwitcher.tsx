@@ -4,7 +4,7 @@
 import React, { useState } from 'react'
 import { 
   Users, ChevronDown, Check, Plus, Settings,
-  User, Users2, LogOut
+  User, Users2, LogOut, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react'
 import { useUserStore } from '../../core/store/userStore'
 import { UserProfile, UserGroup, getRoleLabel, getRoleColor } from '../../core/types/user'
@@ -21,6 +21,7 @@ export function UserSwitcher() {
   
   const [isOpen, setIsOpen] = useState(false)
   const [showGroups, setShowGroups] = useState(false)
+  const [isCompact, setIsCompact] = useState(false)
   
   const currentUser = getCurrentUser()
   const currentGroup = getCurrentGroup()
@@ -28,23 +29,36 @@ export function UserSwitcher() {
   if (!currentUser || !currentGroup) return null
 
   return (
-    <div className="relative">
+    <div className="relative flex items-center gap-1">
       {/* Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-2 bg-surface-800 hover:bg-surface-700 border border-surface-700 rounded-xl transition-colors"
+        className={`flex items-center gap-2 py-2 bg-surface-800 hover:bg-surface-700 border border-surface-700 rounded-xl transition-colors ${isCompact ? 'px-2' : 'px-3'}`}
+        title={isCompact ? `${currentUser.name} — เปิดเมนูผู้ใช้` : 'เปิดเมนูผู้ใช้'}
       >
         <span className="text-xl">{currentUser.avatar}</span>
-        <div className="text-left">
-          <div className="text-xs font-medium text-white">{currentUser.name}</div>
-          <div className="text-[10px] text-surface-400">{currentGroup.icon} {currentGroup.name}</div>
-        </div>
-        <ChevronDown size={14} className="text-surface-400" />
+        {!isCompact && (
+          <>
+            <div className="text-left">
+              <div className="text-xs font-medium text-white">{currentUser.name}</div>
+              <div className="text-[10px] text-surface-400">{currentGroup.icon} {currentGroup.name}</div>
+            </div>
+            <ChevronDown size={14} className="text-surface-400" />
+          </>
+        )}
+      </button>
+      <button
+        onClick={() => { setIsCompact(value => !value); setIsOpen(false) }}
+        className="p-1 rounded-lg text-surface-500 hover:text-white hover:bg-surface-700 transition-colors"
+        title={isCompact ? 'ขยายโปรไฟล์' : 'ย่อโปรไฟล์'}
+        aria-label={isCompact ? 'ขยายโปรไฟล์' : 'ย่อโปรไฟล์'}
+      >
+        {isCompact ? <PanelLeftOpen size={12} /> : <PanelLeftClose size={12} />}
       </button>
 
       {/* Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 bg-surface-800 border border-surface-700 rounded-2xl shadow-2xl z-50 overflow-hidden">
+        <div className="absolute right-0 bottom-full mb-2 w-72 max-h-[min(32rem,calc(100vh-2rem))] overflow-y-auto bg-surface-800 border border-surface-700 rounded-2xl shadow-2xl z-[70]">
           {/* Current User */}
           <div className="p-3 border-b border-surface-700">
             <div className="flex items-center gap-2">

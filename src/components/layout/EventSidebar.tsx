@@ -3,8 +3,9 @@ import {
   Calendar, Target, FileText, Bell, Wallet, ChevronDown, ChevronUp,
   Plus, Clock, Filter, X, Search, AlertTriangle,
   Trash2, Palette, TrendingUp, TrendingDown,
-  BarChart3, PanelLeftClose, PanelLeftOpen,
-  ChevronUp as ArrowUp, ChevronDown as ArrowDown, UserRound, Cake, Briefcase, PlusCircle
+  BarChart3, PanelLeftClose, PanelLeftOpen, ArrowRightLeft,
+  ChevronUp as ArrowUp, ChevronDown as ArrowDown, UserRound, Cake, Briefcase, PlusCircle,
+  Grid3x3, List
 } from 'lucide-react'
 import { useUIStore, ActivePage } from '../../core/store/uiStore'
 import { useRecordStore } from '../../core/store/recordStore'
@@ -107,7 +108,7 @@ function loadPersonalDaysOff(): PersonalDayOff[] {
 
 export function EventSidebar() {
   const {
-    selectedDate, setSelectedDate, activePage, openRecordForm,
+    selectedDate, setSelectedDate, activePage, openRecordForm, calendarView, setCalendarView,
     selectedFilters, setSelectedFilters, resetFilters, toggleFilter,
     isEventSidebarCollapsed, toggleEventSidebar,
     isFilterOpen, toggleFilter: toggleFilterPanel,
@@ -551,6 +552,24 @@ export function EventSidebar() {
         </div>
       </div>
 
+      {/* Local calendar controls: keep the main content area clear */}
+      <div className="px-3 pb-2 flex items-center gap-2">
+        <button
+          onClick={() => openRecordForm()}
+          className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-500 text-white text-xs font-medium transition-colors"
+          title="สร้างรายการใหม่"
+        >
+          <Plus size={14} /> สร้างรายการ
+        </button>
+        {activePage === 'calendar' && (
+          <div className="flex items-center gap-0.5 p-0.5 bg-surface-800 rounded-lg" aria-label="มุมมองปฏิทิน">
+            <button onClick={() => setCalendarView('month')} className={`p-1.5 rounded-md ${calendarView === 'month' ? 'bg-secondary-600/30 text-secondary-400' : 'text-surface-500 hover:text-white'}`} title="มุมมองเดือน"><Grid3x3 size={14} /></button>
+            <button onClick={() => setCalendarView('week')} className={`p-1.5 rounded-md ${calendarView === 'week' ? 'bg-secondary-600/30 text-secondary-400' : 'text-surface-500 hover:text-white'}`} title="มุมมองสัปดาห์"><List size={14} /></button>
+            <button onClick={() => setCalendarView('day')} className={`p-1.5 rounded-md ${calendarView === 'day' ? 'bg-secondary-600/30 text-secondary-400' : 'text-surface-500 hover:text-white'}`} title="มุมมองวัน"><FileText size={14} /></button>
+          </div>
+        )}
+      </div>
+
       {/* Search bar (toggleable) */}
       {showFilter && (
         <div className="px-3 pb-2 space-y-2">
@@ -586,6 +605,23 @@ export function EventSidebar() {
               </button>
             ))}
           </div>
+          {activePage === 'finance' && (
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: 'income', label: 'รายรับ', icon: <TrendingUp size={11} /> },
+                { id: 'expense', label: 'รายจ่าย', icon: <TrendingDown size={11} /> },
+                { id: 'transfer', label: 'โอนเงิน', icon: <ArrowRightLeft size={11} /> },
+                { id: 'savings', label: 'เงินออม', icon: <Wallet size={11} /> },
+              ].map(type => {
+                const active = selectedFilters.selectedFinanceTypes.includes(type.id as 'income' | 'expense' | 'transfer' | 'savings')
+                return (
+                  <button key={type.id} onClick={() => setSelectedFilters({ selectedFinanceTypes: active ? selectedFilters.selectedFinanceTypes.filter(item => item !== type.id) : [...selectedFilters.selectedFinanceTypes, type.id as 'income' | 'expense' | 'transfer' | 'savings'] })} className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] ${active ? 'bg-primary-600/30 text-primary-400 ring-1 ring-primary-500/50' : 'bg-surface-700 text-surface-400 hover:text-white'}`}>
+                    {type.icon} {type.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
 

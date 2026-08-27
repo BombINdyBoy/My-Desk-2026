@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 
 // ========== Types ==========
-type FinanceTab = 'overview' | 'income' | 'expenses' | 'savings' | 'goals'
 type ViewMode = 'simple' | 'detailed'
 
 interface AccountGroup {
@@ -64,10 +63,9 @@ const INCOME_CATEGORIES = [
 export function FinancePage() {
   const { records } = useRecordStore()
   const { user } = useAuthStore()
-  const { openRecordForm } = useUIStore()
+  const { openRecordForm, selectedFilters } = useUIStore()
   
   const [viewMode, setViewMode] = useState<ViewMode>('simple')
-  const [activeTab, setActiveTab] = useState<FinanceTab>('overview')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
@@ -134,23 +132,17 @@ export function FinancePage() {
     }
     
     // Tab filter
-    if (activeTab === 'income') {
-      result = result.filter(t => t.type === 'income')
-    } else if (activeTab === 'expenses') {
-      result = result.filter(t => t.type === 'expense')
-    } else if (activeTab === 'savings') {
-      result = result.filter(t => t.type === 'transfer' && t.category.includes('ออม'))
-    } else if (activeTab === 'goals') {
-      result = result.filter(t => t.type === 'transfer' && (t.category.includes('เป้าหมาย') || t.category.includes('ทริป')))
-    }
-    
     // Category filter
     if (selectedCategory) {
       result = result.filter(t => t.category === selectedCategory)
     }
     
     return result
-  }, [transactions, searchQuery, activeTab, selectedCategory])
+    if (selectedFilters.selectedFinanceTypes.length) {
+      result = result.filter(t => selectedFilters.selectedFinanceTypes.includes(t.type))
+    }
+
+  }, [transactions, searchQuery, selectedCategory, selectedFilters.selectedFinanceTypes])
 
   // ========== Pagination ==========
   const totalPages = Math.ceil(filteredTransactions.length / itemsPerPage)
@@ -233,28 +225,6 @@ export function FinancePage() {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {[
-            { id: 'overview' as FinanceTab, label: '📊 ทั้งหมด', color: 'surface' },
-            { id: 'income' as FinanceTab, label: '📈 รายรับ', color: 'green' },
-            { id: 'expenses' as FinanceTab, label: '📉 ค่าใช้จ่าย', color: 'red' },
-            { id: 'savings' as FinanceTab, label: '🏦 เงินออม', color: 'blue' },
-            { id: 'goals' as FinanceTab, label: '🎯 เป้าหมาย', color: 'purple' },
-          ].map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => { setActiveTab(tab.id); setCurrentPage(1) }}
-              className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm transition-all ${
-                activeTab === tab.id
-                  ? 'bg-primary-600/30 text-primary-400 border border-primary-500/50'
-                  : 'bg-surface-800 text-surface-400 border border-surface-700 hover:bg-surface-700'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Content Area */}

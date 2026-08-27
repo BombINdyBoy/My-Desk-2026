@@ -209,7 +209,7 @@ export function LineSimulatorPage() {
         </div>
         
         {/* User Selector */}
-        <div className="relative">
+        <div className="relative z-30 shrink-0">
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
             className="flex items-center gap-1 px-2 py-1 bg-white/20 rounded-lg"
@@ -219,7 +219,7 @@ export function LineSimulatorPage() {
           </button>
           
           {showUserMenu && (
-            <div className="absolute right-0 top-full mt-1 bg-white rounded-xl shadow-lg z-50 w-48 overflow-hidden">
+            <div className="absolute right-0 top-full mt-1 bg-white rounded-xl shadow-lg z-[70] w-48 max-h-[min(22rem,calc(100vh-5rem))] overflow-y-auto overscroll-contain">
               <div className="p-2 text-xs text-gray-500 border-b">เลือกผู้ใช้:</div>
               {FAMILY_MEMBERS.map(member => (
                 <button
