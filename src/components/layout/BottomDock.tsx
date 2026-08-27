@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react'
 import {
   Plus, Calendar, FileText, Wallet, Target, Bell,
   MoreHorizontal, Globe, Calculator, Home, FolderKanban, StickyNote, Settings,
-  List, Grid3x3, Eye, EyeOff, Monitor, Landmark, Bot, MessageCircle, Database,
+  List, Grid3x3, Eye, EyeOff, Monitor, Landmark, Bot, MessageCircle, Database, Printer,
   Command
 } from 'lucide-react'
 import { useUIStore } from '../../core/store/uiStore'
@@ -12,6 +12,8 @@ import { useI18n } from '../../core/utils/i18n'
 import { ActivePage } from '../../core/store/uiStore'
 import { NotificationCenter } from '../common/NotificationCenter'
 import { UserSwitcher } from '../common/UserSwitcher'
+import { useRecordStore } from '../../core/store/recordStore'
+import { generateCalendarPrintHtml, openPrintWindow } from '../../core/utils/export'
 
 interface DockItem {
   id: string
@@ -26,9 +28,10 @@ export function BottomDock() {
   const {
     activePage, setActivePage, openRecordForm,
     bottomDockMode, setBottomDockMode,
-    calendarView, setCalendarView,
+    calendarView, setCalendarView, selectedDate, weekStartDay,
     dockOrder, moveDockItem
   } = useUIStore()
+  const { records } = useRecordStore()
   const { user } = useAuthStore()
   const { openCommandBar } = useCommandStore()
   const [hoveredItem, setHoveredItem] = useState<string | null>(null)
@@ -90,6 +93,7 @@ export function BottomDock() {
           { id: 'view-month', icon: <Grid3x3 size={iconSize} />, label: 'เดือน', action: () => setCalendarView('month') },
           { id: 'view-week', icon: <List size={iconSize} />, label: 'สัปดาห์', action: () => setCalendarView('week') },
           { id: 'view-day', icon: <FileText size={iconSize} />, label: 'วัน', action: () => setCalendarView('day') },
+          { id: 'print-calendar', icon: <Printer size={iconSize} />, label: 'พิมพ์ปฏิทิน', action: () => openPrintWindow(generateCalendarPrintHtml(records, selectedDate, weekStartDay)) },
         ]
       case 'finance':
         return [

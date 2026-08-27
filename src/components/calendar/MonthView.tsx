@@ -12,6 +12,7 @@ import { ActionChoiceModal, ActionChoice } from '../common/ActionChoiceModal'
 import { EmptyDateModal } from '../common/EmptyDateModal'
 import { DaySummaryPanel } from './DaySummaryPanel'
 import { GoalProgressPanel } from './GoalProgressPanel'
+import { LeaveRequestModal } from './LeaveRequestModal'
 import { useAuthStore } from '../../core/store/authStore'
 import { recordIsActiveOnDate, recordVisibleTo } from '../../core/utils/recordFilters'
 import { filterRecords } from '../../core/utils/recordFilters'
@@ -285,6 +286,7 @@ export function MonthView() {
   // Multi-select
   const [selectedDates, setSelectedDates] = useState<Date[]>([])
   const [lastClickedDate, setLastClickedDate] = useState<Date | null>(null)
+  const [leaveRequestDates, setLeaveRequestDates] = useState<Date[] | null>(null)
 
   // Drag (date range selection)
   const [isDragging, setIsDragging] = useState(false)
@@ -700,6 +702,9 @@ export function MonthView() {
           <button onClick={handleCreateForSelected} className="px-3 py-1 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors text-xs font-medium flex items-center gap-1">
             <Plus size={14} /> สร้างอีเว้นต์
           </button>
+          <button onClick={() => setLeaveRequestDates([...selectedDates])} className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg transition-colors text-xs font-medium flex items-center gap-1">
+            <Calendar size={14} /> สร้างวันลา
+          </button>
           <button onClick={clearSelection} className="px-3 py-1 bg-surface-700 hover:bg-surface-600 text-surface-300 rounded-lg transition-colors text-xs">ยกเลิก (Esc)</button>
         </div>
       )}
@@ -939,6 +944,13 @@ export function MonthView() {
         date={emptyDateModalDate}
         onClose={() => setEmptyDateModalOpen(false)}
       />
+
+      {leaveRequestDates && (
+        <LeaveRequestModal
+          dates={leaveRequestDates}
+          onClose={() => { setLeaveRequestDates(null); clearSelection() }}
+        />
+      )}
 
       {/* Day Summary Panel (for empty days) */}
       {daySummaryOpen && daySummaryDate && (

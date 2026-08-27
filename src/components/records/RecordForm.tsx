@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Calendar, Wallet, FileText, Bell, Target, X, Check, CreditCard, Plus } from 'lucide-react'
+import { Calendar, Wallet, FileText, Bell, Target, X, Check, CreditCard, Plus, BriefcaseBusiness, CalendarCheck, PiggyBank, BellRing } from 'lucide-react'
 import { Modal } from '../common/Modal'
 import { Input } from '../common/Input'
 import { Button } from '../common/Button'
@@ -11,16 +11,53 @@ import { useAuthStore } from '../../core/store/authStore'
 import { useBankAccountStore, getBankAccountTypeLabel, getBankAccountTypeIcon } from '../../core/store/bankAccountStore'
 import { Record, RecordCategory, ChallengeType, RecordSubType } from '../../core/types/record'
 import { BankAccountType } from '../../core/types/bankAccount'
+import { THAI_BANKS } from '../../core/data/thaiBanks'
 import { toLocalDateTimeInput, dateKey } from '../../core/utils/date'
 
-const categoryOptions: Array<{ value: RecordCategory; icon: React.ReactNode; label: string }> = [
-  { value: 'event', icon: <Calendar size={18} />, label: 'เหตุการณ์' },
-  { value: 'task', icon: <Target size={18} />, label: 'งาน' },
-  { value: 'finance', icon: <Wallet size={18} />, label: 'การเงิน' },
-  { value: 'note', icon: <FileText size={18} />, label: 'บันทึก' },
-  { value: 'reminder', icon: <Bell size={18} />, label: 'แจ้งเตือน' },
-  { value: 'goal', icon: <Target size={18} />, label: 'เป้าหมาย' },
+type FunctionPresetId =
+  | 'financial-goal'
+  | 'financial-goal-with-note'
+  | 'work-plan'
+  | 'activity-day'
+  | 'workday-check'
+  | 'date-reminder'
+  | 'event'
+  | 'task'
+  | 'finance'
+  | 'note'
+  | 'reminder'
+  | 'goal'
+
+interface FunctionPreset {
+  id: FunctionPresetId
+  label: string
+  description: string
+  icon: React.ReactNode
+  modules: RecordCategory[]
+  category: RecordCategory
+  goalSubType?: RecordSubType
+}
+
+const functionPresets: FunctionPreset[] = [
+  { id: 'financial-goal', label: 'เป้าหมายทางการเงิน', description: 'เหตุการณ์ + การเงิน + เป้าหมาย', icon: <PiggyBank size={20} />, modules: ['event', 'finance', 'goal'], category: 'goal', goalSubType: 'financial_goal' },
+  { id: 'financial-goal-with-note', label: 'เป้าหมายทางการเงินพร้อมบันทึก', description: 'เหตุการณ์ + บันทึก + เป้าหมาย', icon: <PiggyBank size={20} />, modules: ['event', 'note', 'goal'], category: 'goal', goalSubType: 'financial_goal' },
+  { id: 'work-plan', label: 'แผนการทำงาน', description: 'เหตุการณ์ + งาน + เป้าหมาย', icon: <BriefcaseBusiness size={20} />, modules: ['event', 'task', 'goal'], category: 'goal', goalSubType: 'activity_goal' },
+  { id: 'activity-day', label: 'วันที่ทำกิจกรรม', description: 'เหตุการณ์ + บันทึก', icon: <CalendarCheck size={20} />, modules: ['event', 'note'], category: 'event' },
+  { id: 'workday-check', label: 'เช็ควันทำงาน', description: 'เหตุการณ์ + งาน', icon: <Check size={20} />, modules: ['event', 'task'], category: 'event' },
+  { id: 'date-reminder', label: 'การแจ้งเตือนในช่วงวัน', description: 'เหตุการณ์ + แจ้งเตือน', icon: <BellRing size={20} />, modules: ['event', 'reminder'], category: 'event' },
+  { id: 'event', label: 'เหตุการณ์ทั่วไป', description: 'นัดหมายหรือกิจกรรมในปฏิทิน', icon: <Calendar size={18} />, modules: ['event'], category: 'event' },
+  { id: 'task', label: 'งานทั่วไป', description: 'รายการงานที่ต้องทำ', icon: <Target size={18} />, modules: ['task'], category: 'task' },
+  { id: 'finance', label: 'รายการการเงิน', description: 'รายรับ รายจ่าย หรือเงินเก็บ', icon: <Wallet size={18} />, modules: ['finance'], category: 'finance' },
+  { id: 'note', label: 'บันทึกทั่วไป', description: 'ข้อความหรือข้อมูลที่ต้องการเก็บไว้', icon: <FileText size={18} />, modules: ['note'], category: 'note' },
+  { id: 'reminder', label: 'แจ้งเตือนทั่วไป', description: 'แจ้งเตือนตามเวลาที่กำหนด', icon: <Bell size={18} />, modules: ['reminder'], category: 'reminder' },
+  { id: 'goal', label: 'เป้าหมายทั่วไป', description: 'เป้าหมายที่ต้องติดตามความคืบหน้า', icon: <Target size={18} />, modules: ['goal'], category: 'goal' },
 ]
+
+function getPresetForModules(modules: RecordCategory[], category: RecordCategory): FunctionPresetId {
+  const normalized = [...new Set(modules)].sort().join('|')
+  const preset = functionPresets.find(item => [...item.modules].sort().join('|') === normalized && item.category === category)
+  return preset?.id || (functionPresets.find(item => item.category === category && item.modules.length === 1)?.id || 'event')
+}
 
 const colorOptions = [
   '#6c5ce7', '#00b894', '#fd79a8', '#fdcb6e', 
@@ -122,6 +159,7 @@ export function RecordForm() {
   
   const [formData, setFormData] = useState<FormData>(defaultFormData)
   const [enabledModules, setEnabledModules] = useState<RecordCategory[]>([])
+  const [selectedPreset, setSelectedPreset] = useState<FunctionPresetId>('event')
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryIcon, setNewCategoryIcon] = useState('🏕️')
   
@@ -163,7 +201,9 @@ export function RecordForm() {
         targetValueMin: editingRecord.targetValueMin?.toString() || '',
         goalSubType: editingRecord.recordSubType || undefined
       })
-      setEnabledModules(editingRecord.modules?.length ? editingRecord.modules : [editingRecord.category])
+      const modules = editingRecord.modules?.length ? editingRecord.modules : [editingRecord.category]
+      setEnabledModules(modules)
+      setSelectedPreset(getPresetForModules(modules, editingRecord.category))
     } else {
       const startDate = selectedDateRange
         ? toLocalDateTimeInput(selectedDateRange.start)
@@ -177,16 +217,21 @@ export function RecordForm() {
         : [dateKey(new Date())]
       const activeDates = selectedKeys.length ? selectedKeys : rangeDates
       setFormData({ ...defaultFormData, startDate, endDate, allDay: Boolean(selectedDateRange), scheduleDates: rangeDates, activeDates })
-      setEnabledModules([recordFormCategory as RecordCategory])
+      const preset = functionPresets.find(item => item.category === recordFormCategory && item.modules.length === 1) || functionPresets[6]
+      setSelectedPreset(preset.id)
+      setEnabledModules(preset.modules)
+      setFormData(current => ({ ...current, category: preset.category }))
     }
   }, [editingRecord, recordFormCategory, isRecordFormOpen, selectedDateRange, selectedCalendarDates])
   
-  const handleModuleToggle = (category: RecordCategory) => {
-    setEnabledModules(prev => {
-      const next = prev.includes(category) ? prev.filter(c => c !== category) : [...prev, category]
-      setFormData(current => ({ ...current, category: next[0] || category }))
-      return next.length ? next : [category]
-    })
+  const handlePresetChange = (preset: FunctionPreset) => {
+    setSelectedPreset(preset.id)
+    setEnabledModules(preset.modules)
+    setFormData(current => ({
+      ...current,
+      category: preset.category,
+      goalSubType: preset.goalSubType
+    }))
   }
 
   const handleCreateCategory = async () => {
@@ -228,14 +273,15 @@ export function RecordForm() {
       recordData.financeType = formData.financeType
       
       // Handle bank account
-      if (formData.createNewBankAccount && formData.bankName) {
+      if (formData.createNewBankAccount && (formData.bankAccountType === 'cash' ? formData.accountName : formData.bankName)) {
         // Create new bank account
         const { addAccount } = useBankAccountStore.getState()
+        const isCashAccount = formData.bankAccountType === 'cash'
         const newAccount = await addAccount({
-          name: formData.bankName,
-          bankName: formData.bankName,
+          name: isCashAccount ? formData.accountName : formData.bankName,
+          bankName: isCashAccount ? 'เงินสด' : formData.bankName,
           accountName: formData.accountName,
-          accountNumber: formData.accountNumber,
+          accountNumber: isCashAccount ? '' : formData.accountNumber,
           type: formData.bankAccountType,
           color: '#6c5ce7',
           icon: getBankAccountTypeIcon(formData.bankAccountType)
@@ -307,23 +353,27 @@ export function RecordForm() {
           <label className="block text-sm font-medium text-surface-300 mb-3">
             เลือกฟังก์ชันที่ต้องการ
           </label>
-          <div className="flex flex-wrap gap-2">
-            {categoryOptions.map((option) => (
+          <p className="text-xs text-surface-500 mb-3">เลือกหนึ่งฟังก์ชัน ระบบจะเปิดหัวข้อที่เกี่ยวข้องให้อัตโนมัติ</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {functionPresets.map((preset) => (
               <button
-                key={option.value}
+                key={preset.id}
                 type="button"
-                onClick={() => handleModuleToggle(option.value)}
-                className={`
-                  flex items-center gap-2 px-3 py-2 rounded-lg border transition-all
-                  ${hasModule(option.value)
-                    ? 'bg-primary-600/20 border-primary-500 text-primary-400'
+                onClick={() => handlePresetChange(preset)}
+                className={`flex items-start gap-3 px-3 py-3 rounded-lg border text-left transition-all ${
+                  selectedPreset === preset.id
+                    ? 'bg-primary-600/20 border-primary-500 text-primary-300'
                     : 'bg-surface-700 border-surface-600 text-surface-400 hover:border-surface-500'
-                  }
-                `}
+                }`}
               >
-                {option.icon}
-                <span>{option.label}</span>
-                {hasModule(option.value) && <Check size={14} />}
+                <span className="mt-0.5">{preset.icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sm">{preset.label}</span>
+                    {selectedPreset === preset.id && <Check size={15} />}
+                  </span>
+                  <span className="block text-[11px] text-surface-500 mt-1">{preset.description}</span>
+                </span>
               </button>
             ))}
           </div>
@@ -518,7 +568,7 @@ export function RecordForm() {
                     <option value="">— ไม่ระบุบัญชี —</option>
                     {useBankAccountStore.getState().accounts.map(account => (
                       <option key={account.id} value={account.id}>
-                        {getBankAccountTypeIcon(account.type)} {account.bankName} - {account.accountName} ({account.accountNumber})
+                        {getBankAccountTypeIcon(account.type)} {account.type === 'cash' ? account.accountName : `${account.bankName} - ${account.accountName} (${account.accountNumber})`}
                       </option>
                     ))}
                   </select>
@@ -541,24 +591,35 @@ export function RecordForm() {
                       <option value="other">📋 อื่นๆ</option>
                     </select>
                   </div>
+                  {formData.bankAccountType !== 'cash' && (
+                    <div>
+                      <label className="block text-sm font-medium text-surface-300 mb-1">ธนาคาร</label>
+                      <select
+                        value={formData.bankName}
+                        onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                        className="input w-full"
+                      >
+                        <option value="">เลือกธนาคาร</option>
+                        {THAI_BANKS.map(bank => (
+                          <option key={bank.id} value={bank.name}>{bank.emoji} {bank.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   <Input
-                    label="ชื่อธนาคาร"
-                    value={formData.bankName}
-                    onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
-                    placeholder="เช่น ธนาคารกสิกรไทย"
-                  />
-                  <Input
-                    label="ชื่อบัญชี"
+                    label={formData.bankAccountType === 'cash' ? 'ชื่อบัญชี / วัตถุประสงค์' : 'ชื่อบัญชี'}
                     value={formData.accountName}
                     onChange={(e) => setFormData({ ...formData, accountName: e.target.value })}
-                    placeholder="ชื่อบนบัญชี"
+                    placeholder={formData.bankAccountType === 'cash' ? 'เช่น ค่าใช้จ่ายประจำวัน' : 'ชื่อบนบัญชี'}
                   />
-                  <Input
-                    label="เลขบัญชี"
-                    value={formData.accountNumber}
-                    onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
-                    placeholder="xxx-x-x-x-x"
-                  />
+                  {formData.bankAccountType !== 'cash' && (
+                    <Input
+                      label="เลขบัญชี"
+                      value={formData.accountNumber}
+                      onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
+                      placeholder="xxx-x-x-x-x"
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -568,8 +629,7 @@ export function RecordForm() {
         {/* Goal Module */}
         {hasModule('goal') && (() => {
           const hasFinance = hasModule('finance')
-          const isDayType = formData.challengeType === 'day'
-          const isCurrency = hasFinance
+          const isCurrency = hasFinance || formData.goalSubType === 'financial_goal'
           const maxDays = formData.activeDates.length || 1
 
           if (!formData.goalSubType) {

@@ -4,7 +4,7 @@ import {
   Plus, Clock, Filter, X, Search, AlertTriangle,
   Trash2, Palette, TrendingUp, TrendingDown,
   BarChart3, PanelLeftClose, PanelLeftOpen,
-  ChevronUp as ArrowUp, ChevronDown as ArrowDown
+  ChevronUp as ArrowUp, ChevronDown as ArrowDown, UserRound, Cake, Briefcase, PlusCircle
 } from 'lucide-react'
 import { useUIStore, ActivePage } from '../../core/store/uiStore'
 import { useRecordStore } from '../../core/store/recordStore'
@@ -78,6 +78,14 @@ function useClock() {
 
 /** Card priority store key */
 const CARD_PRIORITY_KEY = 'mydesk:sidebarCardPriority'
+const PERSONAL_DAYS_OFF_KEY = 'mydesk:personalDaysOff'
+
+interface PersonalDayOff {
+  id: string
+  name: string
+  startDate: string
+  endDate: string
+}
 
 function loadCardPriority(): string[] {
   try {
@@ -88,6 +96,13 @@ function loadCardPriority(): string[] {
 
 function saveCardPriority(ids: string[]) {
   localStorage.setItem(CARD_PRIORITY_KEY, JSON.stringify(ids))
+}
+
+function loadPersonalDaysOff(): PersonalDayOff[] {
+  try {
+    const raw = localStorage.getItem(PERSONAL_DAYS_OFF_KEY)
+    return raw ? JSON.parse(raw) : []
+  } catch { return [] }
 }
 
 export function EventSidebar() {
@@ -110,6 +125,11 @@ export function EventSidebar() {
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedCategories, setExpandedCategories] = useState<string[]>(['event', 'task'])
   const [showFilter, setShowFilter] = useState(false)
+  const [personalDaysOff, setPersonalDaysOff] = useState<PersonalDayOff[]>(loadPersonalDaysOff)
+  const [showDayOffForm, setShowDayOffForm] = useState(false)
+  const [dayOffName, setDayOffName] = useState('')
+  const [dayOffStart, setDayOffStart] = useState(dateKey(selectedDate))
+  const [dayOffEnd, setDayOffEnd] = useState(dateKey(selectedDate))
   // Use selectedSidebarCards from uiStore for external control (filter panel)
   const selectedCardIds = selectedSidebarCards
   const [cardPriority, setCardPriority] = useState<string[]>(loadCardPriority)
@@ -354,6 +374,35 @@ export function EventSidebar() {
 
   // Holiday info for today
   const todayHoliday = thaiHolidays[dateKey(selectedDate)]
+  const selectedDateKey = dateKey(selectedDate)
+  const activeDaysOff = personalDaysOff.filter(dayOff => dayOff.startDate <= selectedDateKey && dayOff.endDate >= selectedDateKey)
+  const dayNotesAndAppointments = dayRecords.filter(record =>
+    record.category === 'note' || record.recordSubType === 'appointment' || record.recordSubType === 'reminder'
+  )
+
+  const toggleSidebarCategoryFilter = (category: string) => {
+    const current = selectedFilters.selectedCategories
+    setSelectedFilters({
+      selectedCategories: current.includes(category) ? current.filter(item => item !== category) : [...current, category]
+    })
+  }
+
+  const addPersonalDayOff = (event: React.FormEvent) => {
+    event.preventDefault()
+    const name = dayOffName.trim()
+    if (!name || !dayOffStart || !dayOffEnd || dayOffStart > dayOffEnd) return
+    const next = [...personalDaysOff, { id: `day-off-${Date.now()}`, name, startDate: dayOffStart, endDate: dayOffEnd }]
+    setPersonalDaysOff(next)
+    localStorage.setItem(PERSONAL_DAYS_OFF_KEY, JSON.stringify(next))
+    setDayOffName('')
+    setShowDayOffForm(false)
+  }
+
+  const removePersonalDayOff = (id: string) => {
+    const next = personalDaysOff.filter(dayOff => dayOff.id !== id)
+    setPersonalDaysOff(next)
+    localStorage.setItem(PERSONAL_DAYS_OFF_KEY, JSON.stringify(next))
+  }
 
   // Format clock
   const clockStr = now.toLocaleTimeString('th-TH', {
@@ -542,14 +591,57 @@ export function EventSidebar() {
 
       {/* Content */}
       <div className="flex-1 overflow-auto p-2 space-y-2">
+        {/* Active information for the selected calendar date */}
+        <div className="p-2 bg-surface-800/60 border border-surface-700/60 rounded-xl space-y-2">
+          <div className="flex items-center gap-1.5 text-[10px] text-surface-400 font-medium uppercase tracking-wider">
+            <Calendar size={12} /> ข้อมูลของวันนี้
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            {users.map(person => (
+              <button
+                key={person.id}
+                onClick={() => setSelectedFilters({ selectedUsers: selectedFilters.selectedUsers.includes(person.id) ? selectedFilters.selectedUsers.filter(id => id !== person.id) : [...selectedFilters.selectedUsers, person.id] })}
+                className={`flex items-center gap-1 px-1.5 py-1 rounded-md text-[10px] ${selectedFilters.selectedUsers.includes(person.id) ? 'ring-1 ring-primary-400 text-white' : 'bg-surface-700 text-surface-400 hover:text-white'}`}
+                style={selectedFilters.selectedUsers.includes(person.id) ? { backgroundColor: person.color + '30' } : undefined}
+                title={`กรองรายการของ ${person.name}`}
+              >
+                <UserRound size={11} /> {person.avatar} {person.name}
+              </button>
+            ))}
+          </div>
+
+          {dayNotesAndAppointments.length > 0 && (
+            <div className="space-y-1 border-t border-surface-700 pt-2">
+              <div className="text-[10px] text-surface-500">โน้ต / นัดหมาย</div>
+              {dayNotesAndAppointments.slice(0, 4).map(record => (
+                <button key={record.id} onClick={() => toggleSidebarCategoryFilter(record.category)} className="w-full flex items-center gap-2 text-left px-1.5 py-1 rounded hover:bg-surface-700 text-xs text-surface-300">
+                  <span>{record.recordSubType === 'appointment' ? '📅' : '📝'}</span>
+                  <span className="truncate">{record.title}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {activeDaysOff.length > 0 && (
+            <div className="border-t border-surface-700 pt-2 space-y-1">
+              {activeDaysOff.map(dayOff => (
+                <div key={dayOff.id} className="flex items-center gap-1.5 text-xs text-amber-300">
+                  <Briefcase size={12} /> <span className="truncate">หยุดงาน: {dayOff.name}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         {/* Holiday card */}
         {todayHoliday && (
-          <div className="p-2 bg-warning/10 border border-warning/20 rounded-xl">
+          <button onClick={() => setSelectedFilters({ showHolidayOverlaps: !selectedFilters.showHolidayOverlaps })} className={`w-full text-left p-2 border rounded-xl ${selectedFilters.showHolidayOverlaps ? 'bg-warning/20 border-warning/40' : 'bg-warning/10 border-warning/20'}`}>
             <div className="flex items-center gap-2 text-xs">
-              <span>🎉</span>
+              <Cake size={14} className="text-warning" />
               <span className="text-warning font-medium">{todayHoliday}</span>
             </div>
-          </div>
+          </button>
         )}
 
         {/* Event cards with progress + reorder + multi-select */}
@@ -831,6 +923,30 @@ export function EventSidebar() {
             )}
           </div>
         )}
+
+        {/* Personal days off */}
+        <div className="p-2 bg-surface-800/50 border border-surface-700/60 rounded-xl space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-surface-500 font-medium uppercase tracking-wider">วันหยุดส่วนตัว</span>
+            <button onClick={() => setShowDayOffForm(!showDayOffForm)} className="p-1 rounded hover:bg-surface-700 text-primary-400" title="กำหนดวันหยุดส่วนตัว"><PlusCircle size={14} /></button>
+          </div>
+          {showDayOffForm && (
+            <form onSubmit={addPersonalDayOff} className="space-y-1.5">
+              <input value={dayOffName} onChange={event => setDayOffName(event.target.value)} placeholder="ชื่อวันหยุด เช่น ลาพักร้อน" className="w-full input text-xs" />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input type="date" value={dayOffStart} onChange={event => setDayOffStart(event.target.value)} className="input text-[10px]" aria-label="วันเริ่มหยุด" />
+                <input type="date" value={dayOffEnd} onChange={event => setDayOffEnd(event.target.value)} className="input text-[10px]" aria-label="วันสิ้นสุดหยุด" />
+              </div>
+              <button type="submit" className="w-full px-2 py-1 rounded bg-primary-600 hover:bg-primary-500 text-white text-[10px]">บันทึกช่วงวันหยุด</button>
+            </form>
+          )}
+          {personalDaysOff.slice(-3).map(dayOff => (
+            <div key={dayOff.id} className="flex items-center gap-1 text-[10px] text-surface-400">
+              <span className="truncate flex-1">{dayOff.name} ({dayOff.startDate} - {dayOff.endDate})</span>
+              <button onClick={() => removePersonalDayOff(dayOff.id)} className="text-surface-500 hover:text-danger" title="ลบวันหยุด">×</button>
+            </div>
+          ))}
+        </div>
 
         {/* Empty state */}
         {dayRecords.length === 0 && !todayHoliday && completedEvents.length === 0 && (
