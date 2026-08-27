@@ -794,7 +794,7 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   try {
-    initDatabase()
+    await initDatabase()
   } catch (err) {
     console.error('Failed to initialize database:', err)
   }
