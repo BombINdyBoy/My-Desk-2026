@@ -383,10 +383,17 @@ async function initDatabase() {
     ['challengeType', 'TEXT'],
     ['challengeAggregation', 'TEXT'],
     ['targetValue', 'REAL'],
+    ['targetValueMin', 'REAL'],
     ['challengeUnit', 'TEXT'],
     ['participantIds', 'TEXT'],
     ['activeDates', 'TEXT'],
     ['customCategoryId', 'TEXT'],
+    ['recordType', 'TEXT'],
+    ['recordSubType', 'TEXT'],
+    ['bankAccountId', 'TEXT'],
+    ['bankName', 'TEXT'],
+    ['accountName', 'TEXT'],
+    ['accountNumber', 'TEXT'],
   ]
   for (const [name, type] of additions) {
     if (!existing.has(name)) db.exec(`ALTER TABLE records ADD COLUMN ${name} ${type}`)
@@ -432,8 +439,10 @@ function setupIPC() {
         startDate, endDate, allDay, timezone, amount, financeType, accountBookId, 
         progress, milestones, deadline, reminderTime, repeat, notification, content, tags,
         parentId, relatedRecordIds, createdAt, updatedAt, modules, challengeType,
-        challengeAggregation, targetValue, challengeUnit, participantIds, activeDates, customCategoryId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        challengeAggregation, targetValue, targetValueMin, challengeUnit, participantIds,
+        activeDates, customCategoryId, recordType, recordSubType,
+        bankAccountId, bankName, accountName, accountNumber)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     stmt.run(
       encoded.id, encoded.title, encoded.description, encoded.category, encoded.owner,
@@ -443,8 +452,10 @@ function setupIPC() {
       encoded.reminderTime, encoded.repeat, encoded.notification ? 1 : 0,
       encoded.content, encoded.tags, encoded.parentId, encoded.relatedRecordIds,
       encoded.createdAt, encoded.updatedAt, encoded.modules, encoded.challengeType,
-      encoded.challengeAggregation, encoded.targetValue, encoded.challengeUnit,
-      encoded.participantIds, encoded.activeDates, encoded.customCategoryId
+      encoded.challengeAggregation, encoded.targetValue, encoded.targetValueMin,
+      encoded.challengeUnit, encoded.participantIds, encoded.activeDates,
+      encoded.customCategoryId, encoded.recordType, encoded.recordSubType,
+      encoded.bankAccountId, encoded.bankName, encoded.accountName, encoded.accountNumber
     )
     await saveDatabase()
     return record
