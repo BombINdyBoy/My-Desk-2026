@@ -286,7 +286,8 @@ async function initDatabase() {
   const dbPath = path.join(userDataPath, 'mydesk.db')
   
   const sqljs = await import('sql.js')
-  SQL = sqljs.default || sqljs
+  const initSqlJs = sqljs.default || sqljs
+  SQL = await initSqlJs()
   
   const uuidModule = await import('uuid')
   uuidv4 = uuidModule.v4
@@ -444,7 +445,7 @@ function setupIPC() {
         bankAccountId, bankName, accountName, accountNumber)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
-    stmt.run(
+    stmt.run([
       encoded.id, encoded.title, encoded.description, encoded.category, encoded.owner,
       encoded.createdBy, encoded.color, encoded.icon, encoded.startDate, encoded.endDate,
       encoded.allDay ? 1 : 0, encoded.timezone, encoded.amount, encoded.financeType,
@@ -456,7 +457,7 @@ function setupIPC() {
       encoded.challengeUnit, encoded.participantIds, encoded.activeDates,
       encoded.customCategoryId, encoded.recordType, encoded.recordSubType,
       encoded.bankAccountId, encoded.bankName, encoded.accountName, encoded.accountNumber
-    )
+    ])
     await saveDatabase()
     return record
   })
@@ -465,7 +466,7 @@ function setupIPC() {
     const encoded = encodeRecord(updates)
     const fields = Object.keys(encoded).map(k => `${k} = ?`).join(', ')
     const values = Object.values(encoded)
-    db.prepare(`UPDATE records SET ${fields} WHERE id = ?`).run(...values, id)
+    db.prepare(`UPDATE records SET ${fields} WHERE id = ?`).run([...values, id])
     await saveDatabase()
     return decodeRecord(db.prepare('SELECT * FROM records WHERE id = ?').get(id) as any)
   })
